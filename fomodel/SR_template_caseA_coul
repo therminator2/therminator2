@@ -29,10 +29,11 @@
 [Model_parameters]
 #  freeze-out Cart. time  [fm]
 # default:  
-T0 = 10.0
+T0 = 30.0
 
 # File containing the values of the radius R on a grid of (H, epsilon, delta) which keeps given number of protons
 RadiusFile = radius_Np_124.xml
+protons_req = 120.8
 
 # Parameter of the Hubble-like expansion velocity profile: v = tanh(Hr) in [GeV] (!)
 # default:  0.008 for delta = 0

@@ -56,16 +56,16 @@ FreezeOutModel = SR
 #NumberOfEvents = 10000
 #NumberOfEvents = 1000
 
-#NumberOfEvents = 500
-NumberOfEvents = 100
+NumberOfEvents = 500
+#NumberOfEvents = 100
 
 #NumberOfEvents = 5
 
 # Event output file format
 # available:	root, root&text, text
 # default:	root
-EventFileType = unigen
-#EventFileType = root
+#EventFileType = unigen
+EventFileType = root
 
 [Primordial]
 # Distribution of primordial particles multiplicity
@@ -169,7 +169,7 @@ CoulombDebugOtherEid = -2
 # CoulombSubstepAccuracy. The time step alone cannot follow such encounters
 # and gives too large momentum changes.
 # default:	0
-CoulombSubsteps = 0
+CoulombSubsteps = 1
 # A sub-step is this fraction of the encounter time of a close pair
 # default:	0.05
 CoulombSubstepAccuracy = 0.05
