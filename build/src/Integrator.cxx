@@ -303,6 +303,12 @@ double Integrator::Integrate(ParticleType* aPartType)
   {
     std::pair<double, double> tIntegrands = mFOModel->GetIntegrand(aPartType,true);
     tVal = tIntegrands.first;
+    // A single non-finite sample makes the multiplicity NaN, and the events nearly empty
+    if (!TMath::Finite(tVal)) {
+      PRINT_MESSAGE("<Integrator::Integrate>\tNon-finite integrand " << tVal << " for " << aPartType->GetName()
+                    << " after " << tIter << " samples: the parameters of the freeze-out model are not valid");
+      exit(_ERROR_GENERAL_UNSUPORTED_VALUE_);
+    }
 
     if (tVal>tMaxInt) 
       tMaxInt = tVal;
@@ -344,11 +350,29 @@ void Integrator::AdjustRadius(Model_SR * aModel, double aRequiredProtons) {
   ParticleType *tProtonType = this->mDB->GetParticleType("pr0938plu");
   Double_t tMult = this->Integrate(tProtonType);
   Int_t tIteration = 1;
+  // Beyond this radius the flow is faster than light: the radius stays below it, halving the distance to it
+  // when a step would cross it, after checking once that the required multiplicity is reached below it
+  Double_t tLimitR = 0.999 * aModel->GetMaxR();
+  bool tLimitChecked = false;
   while (TMath::Abs(tMult - aRequiredProtons) > tEps) {
     Double_t tOldR = aModel->GetR();
     Double_t tF = TMath::Power(aRequiredProtons / tMult, 1./3);
     tF = (tF - 1)/tIteration + 1;
     Double_t tNewR = tOldR * tF;
+    if (!(tNewR < tLimitR)) {
+      if (!tLimitChecked) {
+        aModel->SetR(tLimitR);
+        Double_t tLimitMult = this->Integrate(tProtonType);
+        if (tLimitMult < aRequiredProtons) {
+          PRINT_MESSAGE("<Integrator::AdjustRadius>\tThe required multiplicity of protons " << aRequiredProtons
+                        << " needs a flow faster than light: at the largest radius " << tLimitR * kHbarC
+                        << " fm the multiplicity is " << tLimitMult);
+          exit(_ERROR_GENERAL_UNSUPORTED_VALUE_);
+        }
+        tLimitChecked = true;
+      }
+      tNewR = 0.5 * (tOldR + tLimitR);
+    }
     cout << "Iteration " << tIteration << ", required mult. = " << aRequiredProtons << ", actual mult = " << tMult;
     cout << ", changing radius from " << tOldR << " to " << tNewR << endl;
     aModel->SetR(tNewR);

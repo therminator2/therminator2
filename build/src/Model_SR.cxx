@@ -153,6 +153,13 @@ std::pair<double, double> Model_SR::GetIntegrand(ParticleType* aPartType, bool f
     return  std::make_pair(Integrand, 0.0);
     }
 
+    double Model_SR::GetMaxR() const
+    {
+        double tMaxStretch = 1 + Abs(mDel);
+        if (mH <= 0 || tMaxStretch <= 1) return Infinity();
+        return ATanH(1 / Sqrt(tMaxStretch)) / mH;
+    }
+
     void Model_SR::Description()
     {
         ostringstream oss;
@@ -336,7 +343,7 @@ std::pair<double, double> Model_SR::GetIntegrand(ParticleType* aPartType, bool f
                     aEps, tVectorR->GetYMin(), tVectorR->GetYMax(), tVectorR->GetYMax());
                 aEps = tVectorR->GetYMax();
             }
-            if (aDel < tVectorR->GetXMin()) {
+            if (aDel < tVectorR->GetZMin()) {
                 Warning("Model_SR::ReadParameters", "The value of delta = %f outside of the range (%f, %f), using %f to search for starting radius value",
                     aDel, tVectorR->GetZMin(), tVectorR->GetZMax(), tVectorR->GetZMin());
                 aDel = tVectorR->GetZMin();
@@ -355,6 +362,14 @@ std::pair<double, double> Model_SR::GetIntegrand(ParticleType* aPartType, bool f
             } else {
                 mR = tVectorR->Interpolate(aH, aEps, aDel) / kHbarC;;
                 cout << "Interpolated in grid R = " << mR * kHbarC << " fm for (H, epsilon, delta) = (" << aH << "," << aEps << "," << aDel << ")" << endl;
+            }
+            // Beyond GetMaxR() the flow is faster than light and the integrand is not defined
+            double tMaxR = GetMaxR();
+            if (!(mR < tMaxR)) {
+                Warning("Model_SR::ReadParameters", "The starting radius R = %f fm gives a flow faster than light for "
+                    "H = %f, delta = %f (largest radius %f fm), using %f fm",
+                    mR * kHbarC, mH, mDel, tMaxR * kHbarC, 0.95 * tMaxR * kHbarC);
+                mR = 0.95 * tMaxR;
             }
         } catch (TString &tError) {
             PRINT_MESSAGE("<Model_SR::ReadParameters>\tCaught exception " << tError);

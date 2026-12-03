@@ -46,6 +46,9 @@ class Model_SR
     double GetR() const { return mR; }
     double GetProtonsReq() const { return mProtonsReq; }
     void SetR(const double aR) { mR = aR; }
+    // Largest radius (GeV^-1) at which the flow velocity stays below c everywhere in the source: along z it is
+    // sqrt(1 + delta) tanh(H r), in general sqrt(1 + delta cos(2 theta)) tanh(H r); infinite if it stays below c
+    double GetMaxR() const;
 
   protected:
     Thermodynamics* mThermo;
