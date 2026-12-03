@@ -1,7 +1,9 @@
 #!python
 
+import datetime
 import os
 import random
+import re
 import string
 from shutil import copytree, copy, rmtree, move
 from pathlib import Path
@@ -45,6 +47,38 @@ def gen_primes():   #Sieve of Erastothenes
         
         q += 1
 
+def usedJobs(setName):
+    """Seeds and highest job number already used for the parameter set setName in outputdir: from the job
+    directories <setName>_file<N> and from <setName>/merged_jobs.txt written by mergeJobOutput.py"""
+    seeds = set()
+    maxFile = 0
+    outPath = Path(outputdir)
+    if not outPath.is_dir():
+        return seeds, maxFile
+    jobDir = re.compile("^" + re.escape(setName) + r"_file(\d+)$")
+    for path in outPath.iterdir():
+        match = jobDir.match(path.name)
+        if match and path.is_dir():
+            maxFile = max(maxFile, int(match.group(1)))
+            for ini in (path / "events.ini", path / "sr" / "events.ini"):
+                if ini.is_file():
+                    seed = re.search(r"^\s*Seed\s*=\s*(\d+)", ini.read_text(errors="replace"), re.MULTILINE)
+                    if seed:
+                        seeds.add(int(seed.group(1)))
+                    break
+    ledger = outPath / setName / "merged_jobs.txt"
+    if ledger.is_file():
+        for line in ledger.read_text().splitlines():
+            fields = line.split("\t")
+            if line.startswith("#") or len(fields) < 2:
+                continue
+            if fields[0].isdigit():
+                seeds.add(int(fields[0]))
+            match = jobDir.match(fields[1])
+            if match:
+                maxFile = max(maxFile, int(match.group(1)))
+    return seeds, maxFile
+
 def replaceSR(hVal,eVal,dVal):
     fin = open("fomodel/SR_template", "rt")
     fout = open("fomodel/SR.ini", "wt")
@@ -77,6 +111,15 @@ def replaceEV(sVal):
             fout.write(line)
     fin.close()
     fout.close()
+
+# Jobs added to an output directory that already has jobs (e.g. to improve the statistics) are numbered after the
+# existing ones and get seeds not used before for their parameter set (see usedJobs); their submission directory is a
+# new one, so that the jobarray.dat of jobs still pending is not removed
+addingJobs = Path(outputdir).is_dir() and any(
+    re.match(r"^H[^_]+_E[^_]+_D[^_]+(_file\d+)?$", p.name) for p in Path(outputdir).iterdir())
+if addingJobs:
+    submissiondir += "_" + datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    print("Adding jobs to the existing output in " + outputdir + ", submission directory " + submissiondir)
 
 try:
     if os.path.exists(submissiondir):
@@ -226,15 +269,21 @@ for params in ParamList:
     Hubb = params["Hubb"]
     epsilon = params["epsilon"]
     delta = params["delta"]
-    for i,prime in enumerate(mygeneraotr):
+    newH = str(Hubb*1000)
+    newH = newH.replace('.','')
+    newE = abs(int(epsilon*11)) #one would think that using *10 instead would do the trick... but it just won't cut it for some reason
+    newD = int(delta*11)
+    usedSeeds, firstFile = usedJobs("H{}_E{}_D{}".format(newH,newE,newD))
+    if firstFile > 0:
+        print("H{}_E{}_D{}: {} jobs submitted before, {} seeds used: new jobs from file{}".format(
+            newH,newE,newD,firstFile,len(usedSeeds),firstFile+1))
+    # the primes of the generator in order, without the seeds already used for this parameter set
+    seeds = (prime for prime in mygeneraotr if prime not in usedSeeds)
+    for i,prime in enumerate(seeds):
         if i > NoFiles-1:
             break
-        newH = str(Hubb*1000)
-        newH = newH.replace('.','')
-        newE = abs(int(epsilon*11)) #one would think that using *10 instead would do the trick... but it just won't cut it for some reason
-        newD = int(delta*11)
-        dir = "{}/H{}_E{}_D{}_file{}".format(tmpdir,newH,newE,newD,i+1)
-        finaldir = "{}/H{}_E{}_D{}_file{}".format(outputdir,newH,newE,newD,i+1)
+        dir = "{}/H{}_E{}_D{}_file{}".format(tmpdir,newH,newE,newD,firstFile+i+1)
+        finaldir = "{}/H{}_E{}_D{}_file{}".format(outputdir,newH,newE,newD,firstFile+i+1)
         print(dir)
         
         try:
@@ -266,14 +315,10 @@ os.system(chmod_command)
 arrElem = NoFiles * len(ParamList)
 print("Moving from the temporary folder to the output...")
 
-basepath = Path(outputbase)
-if basepath.is_dir():
-    print("Base path exists and is a directory!")
-    for file_path in Path(tmpdir).glob("*"):
-        move(file_path, outputbase+whatsin )
-else:
-    print("Base path does not exist (or is a file).")
-    move(tmpdir, outputbase)
+# outputdir is created first: moving a job directory to a path that does not exist would rename it to outputdir
+os.makedirs(outputdir, exist_ok=True)
+for file_path in Path(tmpdir).glob("*"):
+    move(str(file_path), outputdir)
 
 print("Done")
 try:
