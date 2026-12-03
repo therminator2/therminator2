@@ -74,9 +74,9 @@ QValue testQ2(TH1D *hExp, TH1D *hModel, bool isPi = false, bool debug = false)
 void drawQ2result_j()
 {
     gStyle->SetOptStat(0);
+/*
 
     vector<StructParams> params{
-/*
         StructParams{ "H100", "E0", "D0", 0.0100, 0.0, 0.0, 0, 0},
         StructParams{ "H100", "E0", "D2", 0.0100, 0.0, 0.2, 1, 0},
         StructParams{ "H100", "E0", "D4", 0.0100, 0.0, 0.4, 2, 0},
@@ -100,9 +100,7 @@ void drawQ2result_j()
         StructParams{ "H150", "E0", "D13", 0.0150, 0.0, 1.2, 6, 1},
         StructParams{ "H225", "E0", "D13", 0.0225, 0.0, 1.2, 6, 2},
         StructParams{ "H300", "E0", "D13", 0.0300, 0.0, 1.2, 6, 3},
-*/
 // ---
-/*
         StructParams{ "H150", "E4", "D4", 0.0150, 0.0, 0.4, 2, 1},
         StructParams{ "H225", "E4", "D4", 0.0225, 0.0, 0.4, 2, 2},
         StructParams{ "H150", "E4", "D6", 0.0150, 0.0, 0.6, 3, 1},
@@ -112,14 +110,18 @@ void drawQ2result_j()
         StructParams{ "H150", "E4", "D8", 0.0150, 0.0, 0.8, 4, 1},
         StructParams{ "H225", "E4", "D8", 0.0225, 0.0, 0.8, 4, 2},
         StructParams{ "H300", "E4", "D8", 0.0300, 0.0, 0.8, 4, 3},
+    };
 */
-// ---
-        StructParams{ "H225", "E0", "D4", 0.0225,  0.0, 0.4, 2, 2},
-        StructParams{ "H225", "E2", "D4", 0.0225, -0.2, 0.4, 2, 2},
-        StructParams{ "H225", "E4", "D4", 0.0225, -0.4, 0.4, 3, 2},
-        StructParams{ "H225", "E6", "D4", 0.0225, -0.6, 0.4, 4, 2},
-        StructParams{ "H225", "E8", "D4", 0.0225, -0.8, 0.4, 5, 2},
-        
+    vector<StructParams> params{
+        StructParams{ "H100", "E0", "D2", 0.0100, 0.0, 0.2, 0, 0},
+        StructParams{ "H150", "E0", "D2", 0.0150, 0.0, 0.2, 0, 1},
+        StructParams{ "H200", "E0", "D2", 0.0200, 0.0, 0.2, 0, 2},
+        StructParams{ "H100", "E0", "D4", 0.0100, 0.0, 0.4, 1, 0},
+        StructParams{ "H150", "E0", "D4", 0.0150, 0.0, 0.4, 1, 1},
+        StructParams{ "H200", "E0", "D4", 0.0200, 0.0, 0.4, 1, 2},
+        StructParams{ "H100", "E0", "D6", 0.0100, 0.0, 0.6, 2, 0},
+        StructParams{ "H150", "E0", "D6", 0.0150, 0.0, 0.6, 2, 1},
+        StructParams{ "H200", "E0", "D6", 0.0200, 0.0, 0.6, 2, 2},
     };
 
     TString graphName[] = {"Graph_from_exp_1","Graph_from_exp_15_25","Graph_from_exp_35_45","Graph_from_exp_m25_m15","Graph_from_exp_m45_m35"};
@@ -137,7 +139,8 @@ void drawQ2result_j()
     for (int j = 0; j < params.size(); ++j) 
     {
         auto param = params[j];
-        TString filePath = "~/lustre/hades/user/harabasz/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLoghtCone_fixes_substeps_smoothed_Tf30_c/hists/"+
+       // TString filePath = "~/lustre/hades/user/harabasz/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLoghtCone_fixes_substeps_smoothed_Tf30_c/hists/"+
+        TString filePath = "~/lustre/hades/user/harabasz/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLoghtCone_fixes_substeps_smoothed_Tf30_c/hists/"+
             param.strHubble+"_"+param.strEpsilon+"_"+param.strDelta+"/"+fileName;
         inFile = TFile::Open(filePath);
         if (!inFile || inFile->IsZombie()) {
