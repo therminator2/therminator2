@@ -1047,6 +1047,12 @@ void CoulombAfterburner::Apply(Event *tEvent)
             tEarliestTime = TimeOf(*tPartIter);
         }
     }
+    if (!IsFinite(tEarliestTime)) {
+        // The time steps start at the earliest creation time: without it, the spectators would get a NaN time
+        cout << "<CoulombAfterburner::Apply>\tNo particle with finite momentum, mass and position in the event: "
+            << "no Coulomb evolution" << endl;
+        return;
+    }
 
     if (m_UseSpectators) {
         AddSpectators(tParticles, tEarliestTime);
