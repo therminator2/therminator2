@@ -52,7 +52,7 @@ void model2legend(TString aEventDir, Int_t aEventFiles, TLegend* aLegend)
     sprintf(Buff,"%sevent%03i.root",aEventDir.Data(),i);
     tChain->AddFile(Buff);
   }
-  tChain->SetBranchAddress(_INTEGRATESAMPLE_BRANCH_,	&tIntegrateSample);
+  tChain->SetBranchAddress(_MAX_INTEGRATESAMPLE_BRANCH_,	&tIntegrateSample);
   tChain->SetBranchAddress(_RANDOMIZE_BRANCH_,		&tRandomize);
   tChain->SetBranchAddress(_TIMESTAMP_BRANCH_,		&tTimeStamp);
   tChain->SetBranchAddress(_MODELID_BRANCH_,		&tModelID);

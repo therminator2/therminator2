@@ -31,7 +31,7 @@
 #include <TLegend.h>
 #include <TChain.h>
 #include <TString.h>
-#include "/u/sudol/theory/therminator2_HADES_seed//build/include/StructModel.h"
+#include "build/include/StructModel.h"
 
 using namespace std;
 

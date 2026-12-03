@@ -1,0 +1,149 @@
+#include <iostream>
+#include "TString.h"
+#include "/u/harabasz/HistogramTemplate/decorate_twopanels.C"
+
+#include <vector>
+#include <utility>
+
+#include "StructParams.h"
+
+using namespace std;
+
+#include "figure_distmt2.C"
+
+using AllSubfigures = std::map<TString, std::pair<Subfigures, Subfigures>>; // H -> pairof(Subfigures)
+
+template<std::size_t Index>
+void createPlots(AllSubfigures allSubfigures, TString outName) {
+    TString strVar = Index > 0 ? "_pt_" : "_mt_";
+    for (auto &[H, rest1] : allSubfigures) {
+        for (auto &[id, rest2] : std::get<Index>(rest1)) {
+            for (auto &[irap, canvases] : rest2) {
+                cout << H.Data() << ", " << id << ", " << irap << ", canvases size " << canvases.size() << endl;
+                int nx = canvases.size()/2;
+                TCanvas *c = new TCanvas(Form("main_%s_%s_%i_%i", strVar.Data(), H.Data(), id, irap),"",0,0,375*nx,500);
+                for (int ix = 0; ix < nx; ++ix) {
+                    TVirtualPad *pad_up = canvases[2*ix];
+                    TVirtualPad *pad_down = canvases[2*ix+1];
+                    double ylow = pad_up->GetYlowNDC();
+                    double yup  = ylow + pad_up->GetHNDC();
+                    double xlow = 1.0 * ix / nx;
+                    double xup = 1.0 * (ix+1) / nx;
+                    pad_up->SetPad(xlow, ylow, xup, yup);
+                    pad_up->Draw();
+                    ylow = pad_down->GetYlowNDC();
+                    yup  = ylow + pad_down->GetHNDC();
+                    xlow = 1.0 * ix / nx;
+                    xup = 1.0 * (ix+1) / nx;
+                    pad_down->SetPad(xlow, ylow, xup, yup);
+                    pad_down->Draw();
+                }
+                TString txtid = idToTxt(id);
+                TString strRap = Index > 0 ? rapRangePt[irap] : rapRange[irap];
+                c->SaveAs(outName+"/pid"+txtid+strVar+strRap+"_"+H+".png");
+            }
+        }
+    }
+}
+
+
+void testDistmt()
+{
+    static ParticleCoor Particle;
+    Int_t   Events;
+
+    const int dirs = 100;
+    const int files = 1;
+    const double temp = 49.6;
+/*
+   // Case B
+    const TString name = "/lustre/hades/user/harabasz/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLoghtCone_fixes_substeps_smoothed_Tf10_c/";
+    const TString outName = "/lustre/hades/user/harabasz/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLoghtCone_fixes_substeps_smoothed_Tf10_c/hists";
+    vector<StructParams> params{
+        StructParams{ "H100", "E0", "D0", 0.0100, 0.0, 0.0},//
+        StructParams{ "H100", "E0", "D2", 0.0100, 0.0, 0.2},//
+        StructParams{ "H100", "E0", "D4", 0.0100, 0.0, 0.4},//
+        StructParams{ "H150", "E0", "D0", 0.0150, 0.0, 0.0},//
+        StructParams{ "H150", "E0", "D2", 0.0150, 0.0, 0.2},//
+        StructParams{ "H150", "E0", "D4", 0.0150, 0.0, 0.4},
+        StructParams{ "H225", "E0", "D0", 0.0225, 0.0, 0.0},//
+        StructParams{ "H225", "E0", "D2", 0.0225, 0.0, 0.2},//
+        StructParams{ "H225", "E0", "D4", 0.0225, 0.0, 0.4},
+        StructParams{ "H300", "E0", "D0", 0.0300, 0.0, 0.0},//
+        StructParams{ "H300", "E0", "D2", 0.0300, 0.0, 0.2},//
+        StructParams{ "H300", "E0", "D4", 0.0300, 0.0, 0.4},
+        StructParams{ "H150", "E0", "D6", 0.0150, 0.0, 0.6},
+        StructParams{ "H225", "E0", "D6", 0.0225, 0.0, 0.6},
+        StructParams{ "H300", "E0", "D6", 0.0300, 0.0, 0.6},
+        StructParams{ "H150", "E0", "D8", 0.0150, 0.0, 0.8},
+        StructParams{ "H225", "E0", "D8", 0.0225, 0.0, 0.8},
+        StructParams{ "H300", "E0", "D8", 0.0300, 0.0, 0.8},
+// ---
+        StructParams{ "H150", "E4", "D4", 0.0150, 0.0, 0.4},
+        StructParams{ "H225", "E4", "D4", 0.0225, 0.0, 0.4},
+        StructParams{ "H300", "E4", "D4", 0.0300, 0.0, 0.4},
+        StructParams{ "H150", "E4", "D6", 0.0150, 0.0, 0.6},
+        StructParams{ "H225", "E4", "D6", 0.0225, 0.0, 0.6},
+        StructParams{ "H300", "E4", "D6", 0.0300, 0.0, 0.6},
+        StructParams{ "H150", "E4", "D8", 0.0150, 0.0, 0.8},
+        StructParams{ "H225", "E4", "D8", 0.0225, 0.0, 0.8},
+        StructParams{ "H300", "E4", "D8", 0.0300, 0.0, 0.8},
+        StructParams{ "H150", "E0", "D11", 0.0150, 0.0, 1.0},
+        StructParams{ "H225", "E0", "D11", 0.0225, 0.0, 1.0},
+        StructParams{ "H300", "E0", "D11", 0.0300, 0.0, 1.0},
+        StructParams{ "H150", "E0", "D13", 0.0150, 0.0, 1.2},
+        StructParams{ "H225", "E0", "D13", 0.0225, 0.0, 1.2},
+        StructParams{ "H300", "E0", "D13", 0.0300, 0.0, 1.2},
+// ---
+        StructParams{ "H225", "E2", "D4", 0.0225, -0.2, 0.4},
+        StructParams{ "H225", "E6", "D4", 0.0225, -0.6, 0.4},
+        StructParams{ "H225", "E8", "D4", 0.0225, -0.8, 0.4},
+    };
+    */
+    // Case A
+    const TString name = "/lustre/hades/user/harabasz/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLoghtCone_fixes_substeps_smoothed_Tf30_c/";
+    const TString outName = "/lustre/hades/user/harabasz/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLoghtCone_fixes_substeps_smoothed_Tf30_c/hists";
+    vector<StructParams> params{
+        StructParams{ "H100", "E0", "D2", 0.0100, 0.0, 0.2},//
+        StructParams{ "H150", "E0", "D2", 0.0150, 0.0, 0.2},//
+        StructParams{ "H200", "E0", "D2", 0.0300, 0.0, 0.2},//
+        StructParams{ "H100", "E0", "D4", 0.0100, 0.0, 0.4},//
+        StructParams{ "H150", "E0", "D4", 0.0150, 0.0, 0.4},//
+        StructParams{ "H200", "E0", "D4", 0.0300, 0.0, 0.4},//
+        StructParams{ "H100", "E0", "D6", 0.0100, 0.0, 0.6},//
+        StructParams{ "H150", "E0", "D6", 0.0150, 0.0, 0.6},//
+        StructParams{ "H200", "E0", "D6", 0.0300, 0.0, 0.6},//
+    };
+
+    Int_t aEventDirs = dirs;
+    Int_t aEventFiles = files;
+
+    AllSubfigures allSubfigures;
+
+    for (auto param : params) {
+        double Hubb = param.hubble;
+        double delt = param.epsilon;
+        double epsi = param.delta;
+
+        cout << endl << "H = " << Hubb << "\t eps = " << epsi <<  "\t delta = " << delt << endl;
+
+        TString aEventDir = Form("%s/%s_fileNUM/sr/",name.Data(),param.ToString().Data());
+        TString aOutName  = Form("%s/%s",outName.Data(),param.ToString().Data());
+        std::pair<Subfigures, Subfigures> subfigures = figure_distmt2(aEventDir,aEventDirs,aOutName,temp,param,aEventFiles);
+
+        for (auto& [id, rest1] : subfigures.first) {
+            for (auto &[irap, canvases] : rest1) {
+                allSubfigures[param.strHubble].first[id][irap].push_back(canvases[1]);
+                allSubfigures[param.strHubble].first[id][irap].push_back(canvases[2]);
+            }
+        }
+        for (auto& [id, rest1] : subfigures.second) {
+            for (auto &[irap, canvases] : rest1) {
+                allSubfigures[param.strHubble].second[id][irap].push_back(canvases[1]);
+                allSubfigures[param.strHubble].second[id][irap].push_back(canvases[2]);
+            }
+        }
+    }
+    createPlots<0>(allSubfigures, outName);
+    createPlots<1>(allSubfigures, outName);
+}

@@ -1,0 +1,665 @@
+/********************************************************************************
+ *                                                                              *
+ *             THERMINATOR 2: THERMal heavy-IoN generATOR 2                     *
+ *                                                                              *
+ * Version:                                                                     *
+ *      Release, 2.0.3, 1 February 2011                                         *
+ *                                                                              *
+ * Authors:                                                                     *
+ *      Mikolaj Chojnacki   (Mikolaj.Chojnacki@ifj.E()du.pl)                      *
+ *      Adam Kisiel         (kisiel@if.pw.E()du.pl)                               *
+ *      Wojciech Broniowski (Wojciech.Broniowski@ifj.E()du.pl)                    *
+ *      Wojciech Florkowski (Wojciech.Florkowski@ifj.E()du.pl)                    *
+ *                                                                              *
+ * Project homepage:                                                            *
+ *      http://therminator2.ifj.E()du.pl/                                         *
+ *                                                                              *
+ * For the detailed description of the program and further references           *
+ * to the description of the model please refer to                              *
+ * http://arxiv.org/abs/1102.0273                                               *
+ *                                                                              *
+ * This code can be freely used and redistributed. However if you decide to     *
+ * make modifications to the code, please, inform the authors.                  *
+ * Any publication of results obtained using this code must include the         *
+ * reference to arXiv:1102.0273 and the published version of it, when           *
+ * available.                                                                   *
+ *                                                                              *
+ ********************************************************************************/
+#include "/u/harabasz/HistogramTemplate/drawStyle.C"
+#include "/u/harabasz/utils/root_utils.h"
+#include <iostream>
+#include <TRegexp.h>
+#include <TFile.h>
+#include <TH2D.h>
+#include <TH1D.h>
+#include <TLine.h>
+#include <TCanvas.h>
+#include <TVirtualPad.h>
+#include <TPad.h>
+#include <TMath.h>
+#include <TStyle.h>
+#include <TObjArray.h>
+#include <TGraph.h>
+#include <TGraphErrors.h>
+#include <TGraphAsymmErrors.h>
+#include <TString.h>
+#include <TObjString.h>
+#include <TSystem.h>
+#include "events2chain.C"
+#include "model2legend.C"
+#include "hist2xml.C"
+
+#include "integrate_mt.h"   //include ukradziony Szymonowi
+
+#define  _N_HISTOGRAMS_ 12
+#define  _N_IDS_ 4
+#define  _N_RAP_ 6
+#define  _N_RAP_EXP_ 5
+#define  _N_RAP_PT_ 2
+
+static const Int_t ids[_N_IDS_] = { -211, 211, 2212, 3122 };
+static const TString partNames[] = { "#pi^{#minus}",  "#pi^{#plus}",  "p", "#Lambda" };
+static const Int_t   XBins  = 40;
+static const Float_t XMin   = 0.0;
+static const Float_t XMax   = 1000;
+
+static const TString graphName[_N_RAP_] = {"Graph_from_exp_1","Graph_from_exp_15_25","Graph_from_exp_35_45","Graph_from_exp_m25_m15","Graph_from_exp_m45_m35","dummy"};
+static const TString graphNamePt[2*_N_RAP_PT_] = {"Graph_pt_from_exp_1_pidm211","Graph_pt_from_exp_65_75_pidm211","Graph_pt_from_exp_1_pid211","Graph_pt_from_exp_65_75_pid211"};
+static const TString rapRange[_N_RAP_] = {"m00","12","34","m21","m43","67"};
+static const TString rapName[_N_RAP_] = {"-0.05 < y < 0.05","0.15 < y < 0.25","0.35 < y < 0.45","-0.25 < y < -0.15","-0.45 < y < -0.35"};
+static const TString rapRangePt[_N_RAP_PT_] = {"m00","67"};
+static const TString rapNamePt[_N_RAP_PT_] = {"-0.05 < y < 0.05","0.65 < y < 0.75"};
+static const string colorHex[_N_HISTOGRAMS_] = {gROOT->GetColor(15)->AsHexString(),"#ff6666","#0099cc","#ffcc00","#6666ff","#669966","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff"};
+
+static const int rapBins = 80;
+static const double rapMin = -4;
+static const double rapMax = 4;
+
+static const Int_t   PtBins  = 17;
+static const Float_t PtMin   = 12.5;
+static const Float_t PtMax   = 862;
+
+static const Int_t LINE_WIDTH = 3;
+
+int indexOf(int size, const int *arr, int elem)
+{
+    for (int i = 0; i < size; ++i)
+        if (arr[i] == elem)
+            return i;
+
+    return -1;
+}
+
+int fatherIndex(int pdg, int fatherpid)
+{
+    if (pdg == 211)
+    {
+        if(fatherpid == 211)  return 1;
+        else if(fatherpid == 1114   || fatherpid == 2114  ||fatherpid ==2214   || fatherpid == 2224) return 2;
+        else if( fatherpid == 12112 || fatherpid == 12212 || fatherpid == 1214 || fatherpid == 2124)  return 3;
+        else if(fatherpid == 113    || fatherpid == 213)  return 6;
+        else if(fatherpid == 223)                         return 5;
+        else if(fatherpid == 311)                         return 4;
+        else if(fatherpid == 323)                         return 7;
+        else if(fatherpid == 3122)                        return 8;
+        else if(fatherpid == 3214)                        return 9;
+        else if(fatherpid == 3222)                        return 10;
+        else if(fatherpid == 3224)                        return 11;
+        else return -1;
+    }
+    else if (pdg == -211)
+    {
+        if(fatherpid == -211) return 1;
+        else if(fatherpid == 1114 || fatherpid == 2114 || fatherpid ==2214 || fatherpid == 2224) return 2;
+        else if( fatherpid == 12112 || fatherpid == 12212 || fatherpid == 1214 || fatherpid == 2124) return 3;
+        else if((fatherpid == 113) || (fatherpid == 213)) return 6;
+        else if(fatherpid == 223)                         return 5;
+        else if( fatherpid == 311)                        return 4;
+        else if( fatherpid == 3122)                       return 7;
+        else if( fatherpid == 3124)                       return 8;
+        else if( fatherpid == 3112)                       return 9;
+        else if( fatherpid == 3114 || fatherpid==3214)    return 10;
+        else if( fatherpid == 3321 )                      return 11;
+        else if( fatherpid == 3324 )                      return 12;
+        else return -1;
+    }
+    else if (pdg == 2212)
+    {
+        if(fatherpid == 2212)
+            return 1;
+        else if((fatherpid == 3212) || (fatherpid == 3222))
+            return 2;
+        else if((fatherpid == 2114) || (fatherpid == 2214) || (fatherpid ==  2224))
+            return 3;
+        else if(fatherpid == 3122)
+            return 4;
+        else if( fatherpid == 12112 || fatherpid == 12212 || fatherpid == 1214 || fatherpid == 2124)
+            return 5;
+        else return -1;
+    }
+    else if (pdg == 321)
+    {
+        if(fatherpid == 321)  return 1;
+        else if(fatherpid == 1114   || fatherpid == 2114  ||fatherpid ==2214   || fatherpid == 2224 || fatherpid == 31114  || fatherpid == 32114 ||fatherpid == 32214 || fatherpid == 32224) return 2;
+        else if( fatherpid == 12112 || fatherpid == 12212 || fatherpid == 1214 || fatherpid == 2124)  return 3;
+        else if(fatherpid == 113    || fatherpid == 213)  return 4;
+        else if(fatherpid == 223)                         return 5;
+        else return -1;
+    }
+    else if (pdg == 3122)
+    {
+        if(fatherpid == 3122) return 1;
+        else if(fatherpid == 3212) return 2;
+        else return -1;
+    }
+    else
+        return -1;
+}
+
+int maxHist(int pdg)
+{
+    if (pdg == 211) return 5;
+    else if (pdg == -211) return 5;
+    else if (pdg == 2212) return 5;
+    else if (pdg == 3122) return 3;
+    else return 0;
+}
+
+TString titles(int pdg, int index)
+{
+    if (pdg == 211)
+    {
+        if (index == 0) return "#pi^{#plus} (total)";
+        else if (index == 1) return "#pi^{#plus} primordial";
+        else if (index == 2) return "#Delta(1232)";
+        else if (index == 3) return "N(1440), N(1520)";
+        else if (index == 4) return "K^{0}";
+        else if (index == 5) return "#omega";
+        else if (index == 6) return "#rho^{0} and #rho^{#plus}";
+        else if (index == 7) return "K^{*}(892)";
+        else if (index == 8) return "#Lambda(1405)";
+        else if (index == 9) return "#Sigma";
+        else if (index == 10) return "#Sigma^{#plus}";
+        else if (index == 11) return "#Sigma(1385)";
+    }
+    else if (pdg == -211)
+    {
+        if (index == 0) return "#pi^{#minus} (total)";
+        else if (index == 1) return "#pi^{#minus} primordial";
+        else if (index == 2) return "#Delta(1232)";
+        else if (index == 3) return "N(1440), N(1520)";
+        else if (index == 4) return "K^{0}";
+        else if (index == 5) return "#Lambda";
+        else if (index == 6) return "#rho^{0} and #rho^{#plus}";
+        else if (index == 7) return "#omega";
+        else if (index == 8) return "#Lambda(1520)";
+        else if (index == 9) return "#Sigma^{#minus}";
+        else if (index == 10) return "#Sigma(1385)";
+        else if (index == 11) return "#Xi";
+        else if (index == 12) return "#Xi(1530)";
+    }
+    else if (pdg == 2212)
+    {
+        if (index == 0) return "p (total)";
+        else if (index == 1) return "p primordial";
+        else if (index == 2) return "#Sigma";
+        else if (index == 3) return "#Delta";
+        else if (index == 4) return "#Lambda^{0}";
+        else if (index == 5) return "N*";
+    }
+    else if (3122)
+    {
+        if (index == 0) return "#Lambda (total)";
+        else if (index == 1) return "#Lambda primordial";
+        else if (index == 2) return "#Sigma^{0}";
+    }
+    return "";
+}
+
+TString idToTxt(int id) {
+    TString txtid = TString::Itoa(abs(ids[id]),10);
+    if (ids[id] < 0) { txtid.Prepend("m"); }
+    return txtid;
+}
+
+int getRapBin(double y)
+{
+    if(y < 0.05 && y > -0.05)
+        return 0;
+    else if(y < 0.25 && y > 0.15)
+        return 1;
+    else if(y < 0.45 && y > 0.35)
+        return 2;
+    else if(y < -0.15 && y > -0.25)
+        return 3;
+    else if(y < -0.35 && y > -0.45)
+        return 4;
+    else if(y < 0.75 && y > 0.65)
+        return 5;
+    else
+        return -1;
+}
+
+int getRapBinPt(double y)
+{
+    if(y < 0.05 && y > -0.05)
+        return 0;
+    else if(y < 0.75 && y > 0.65)
+        return 1;
+    else
+        return -1;
+}
+
+
+struct ToReturn {
+    TH1D *hExp;
+    TLegend *legendPart;
+    std::vector<TVirtualPad *> canvases;
+};
+
+ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_], TH2F *hRatioPrimer, TString xtitle, TString ytitle, TString rapRange, TString rapName, TString subdir, TFile *expFile, TString graphName, TString strParam, TString aOutDir) {
+    bool isPt = TString(H1D[0][0][0]->GetName()).Contains("_pt");
+
+    TString txtid = idToTxt(id);
+
+    vector<TVirtualPad *> canvases = decorate_twopanels(H1D[id][0][j], hRatioPrimer, "hist c", xtitle, ytitle, "Exp / Model ratio", false, 1, 0, 1001, H1D[id][0][j]->GetMaximum(), H1D[id][0][j]->GetMinimum(), 0.1);
+    H1D[id][0][j]->SetTitle(titles(ids[id],0)); // has been erased in the decorate_twopanels function
+    H1D[id][0][j]->SetLineWidth(LINE_WIDTH);
+    if (isPt) {
+        if (id == 0) {
+            H1D[id][0][j]->SetMaximum(0.07);
+        } else {
+            H1D[id][0][j]->SetMaximum(0.025);
+        }
+       // H1D[id][0][j]->SetMaximum(1e-1);
+       // H1D[id][0][j]->SetMaximum(1);
+        H1D[id][0][j]->SetMinimum(2e-7);
+    } else {
+        if(id == 3)
+        {
+            H1D[id][0][j]->SetMaximum(1e-9);
+            H1D[id][0][j]->SetMinimum(2e-13);
+        }
+        else
+        {
+            H1D[id][0][j]->SetMaximum(1e-4);
+            H1D[id][0][j]->SetMinimum(2e-13);
+        }
+        canvases[1]->SetLogy();
+    }
+    canvases[0]->SetName(Form("canvas_%s_%s_%s",txtid.Data(),rapRange.Data(),subdir.Data()));
+    canvases[1]->SetName(Form("canvas_%s_%s_%s_pad_up",txtid.Data(),rapRange.Data(),subdir.Data()));
+    canvases[2]->SetName(Form("canvas_%s_%s_%s_pad_down",txtid.Data(),rapRange.Data(),subdir.Data()));
+    hRatioPrimer->GetYaxis()->SetNdivisions(505);
+    canvases[1]->cd();
+    // Histogram legend
+    TLegend* LegendPart    = new TLegend(0.65,0.68,0.9,0.9, "",    "brNDC");
+    LegendPart->SetBorderSize(0);
+    LegendPart->SetFillColor(0);
+    LegendPart->SetFillStyle(1001);
+    LegendPart->SetTextSize(0.025);
+    LegendPart->SetName("LegendPart");
+    for(Int_t i=0; i<=maxHist(ids[id]); i++)
+        LegendPart->AddEntry(H1D[id][i][j], H1D[id][i][j]->GetTitle(), "l");
+
+    // Histograms
+    for (int i = 1; i <= maxHist(ids[id]); ++i)
+        H1D[id][i][j]->Draw("c hist SAME");
+
+    TH1D *hExp;
+
+    if (expFile != nullptr) {
+        hExp = (TH1D*) expFile->Get(graphName);
+        if (hExp != nullptr) {
+            hExp->SetMarkerStyle(8);
+            hExp->Draw("p same");
+        }
+    }
+    LegendPart ->Draw();
+    TPaveText *partLabel = setOPT_text2(partNames[id].Data(),0.8,0.4761821,0.9,0.656007,kBlack,0.1);
+    TPaveText *pt = setOPT_text2(rapName.Data(),0.25,0.85,0.45,0.95,9,0.039);
+
+    if(id < 3 && hExp != nullptr)
+    {
+        //pad2->cd();
+        canvases[1]->cd();
+
+        TPaveText *paraText = setOPT_text2(strParam,0.6,0.6,0.7,0.7,kBlack,0.035);
+
+        int getNBins = hExp->GetNbinsX();
+        TLine *lLimit = new TLine(XMin,1,XMax,1);
+        lLimit->SetLineStyle(9);
+        lLimit->SetLineColor(2);
+        TString strPt = "" ;
+        if (isPt) {
+           strPt = "_pt";
+        }
+        TH1D *hRatio = new TH1D(Form("hRatio%s_%s_%s_%s",strPt.Data(),subdir.Data(),txtid.Data(),rapRange.Data())," ;m_{T} - m_{0} [MeV/c^{2}];Exp / Model ratio",
+                getNBins,hExp->GetXaxis()->GetXmin(),hExp->GetXaxis()->GetXmax());
+
+        hRatio->GetXaxis()->SetTitleSize(0.06);
+        hRatio->GetYaxis()->SetTitleSize(0.06);
+        hRatio->GetXaxis()->SetTitleFont(42);
+        hRatio->GetYaxis()->SetTitleFont(42);
+        hRatio->GetYaxis()->SetTitleOffset(0.6);
+        hRatio->GetXaxis()->SetTitleOffset(0.9);
+        hRatio->GetYaxis()->CenterTitle();
+
+        hRatio->GetXaxis()->SetLabelFont(42);
+        hRatio->GetYaxis()->SetLabelFont(42);
+        hRatio->GetXaxis()->SetLabelSize(0.06);
+        hRatio->GetYaxis()->SetLabelSize(0.06);
+
+        hRatio->SetMarkerStyle(20);
+        hRatio->SetMarkerColor(9);
+
+        for(int i = 1; i <= getNBins; i++)
+        {
+            double yExp = hExp->GetBinContent(i);
+            double xExp = hExp->GetBinCenter(i);
+            double yModel = H1D[id][0][j]->Interpolate(xExp);
+            double ratio = yExp/yModel;
+            if(yModel > 0)
+                hRatio->SetBinContent(i,ratio);
+        }
+
+        if(id == 2)
+            hRatio->GetXaxis()->SetRangeUser(XMin,XMax);
+
+        canvases[2]->cd();
+        hRatio->Draw("same p");
+        lLimit->Draw("same");
+    }
+
+    if (isPt) {
+        cout << "KUKUKUK" << endl;
+       // canvases[0]->SaveAs(aOutDir+"/pid"+txtid+"_"+rapRange+"_pt.png");
+       // canvases[0]->SaveAs(aOutDir+"/pid"+txtid+"_"+rapRange+"_pt.C");
+    } else {
+       // canvases[0]->SaveAs(aOutDir+"/pid"+txtid+"_"+rapRange+"_mt.png");
+       // canvases[0]->SaveAs(aOutDir+"/pid"+txtid+"_"+rapRange+"_mt.C");
+    }
+    return ToReturn{ hExp, LegendPart, canvases };
+}
+
+using Subfigures = std::map<int, std::map<int, std::vector<TVirtualPad *>>>; // id -> y -> canvases
+
+std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEventDirs, TString aOutDir, double Temp, 
+        StructParams param, Int_t aEventFiles = 10)
+{
+    gStyle->SetOptStat(0);
+    gStyle->SetOptTitle(0);
+    gROOT->ForceStyle();
+
+    double Hubb = param.hubble;
+    double epsi = param.epsilon;
+    double delt = param.delta;
+
+    cout << endl << "H = " << Hubb << "\t eps = " << epsi <<  "\t delta = " << delt << endl;
+
+    std::pair<Subfigures, Subfigures> subfigures = std::make_pair(Subfigures(), Subfigures());
+
+    TString outDir;
+    TObjArray *tokens = aEventDir.Tokenize("/");
+    int ntokens = tokens->GetEntries();
+    TObjString *ostr = (TObjString*)tokens->At(ntokens-1);
+    outDir = ostr->String();
+
+    RootUtils::checkAndCreateDir(aOutDir.Data());
+
+    // ##########################################################################
+    // # READ ROOT FILES
+    // ##########################################################################
+    static ParticleCoor Particle;
+    static StructParticle ParticleStruct;
+    //Int_t   Events;
+    Int_t   Events,Entries;
+    TChain* Chain = events2chainBatch(aEventDir,aEventDirs, aEventFiles, &ParticleStruct, &Events);
+
+    //TChain* Chain = events2chain(aEventDir, aEventFiles, &Particle, &Events);
+
+    // ##########################################################################
+    // HISTOGRAMS
+    // ##########################################################################
+    Float_t dX     = (XMax - XMin) / XBins;
+    double rapdX = TMath::Abs(rapMax-rapMin)/rapBins;
+    Float_t dPt     = (PtMax - PtMin) / PtBins;
+
+    double scaleFactor = 0;
+    if(Temp == 49.6 || Temp == 70.3)
+        scaleFactor = 1.61;
+    else if(Temp == 63.7)
+        scaleFactor = 1.057;
+    else if(Temp == 63.5)
+        scaleFactor = 1.;   //czynnik dla Motornenki z rozpadami lekkich jąder
+    else
+        exit(1);
+
+    TH1D*   H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_];
+    TH1D*   H1D_pt[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_];
+    TH1D*   H1D_rap[_N_IDS_][_N_HISTOGRAMS_];
+
+    TString xtitle = "#it{m}_{T}#minus#it{m}_{0} [MeV/#it{c^{2}}]";
+   // TString ytitle = "1/#it{m}_{t}^{2} #left.d^{2}#it{N}/d#it{m}_{t}d#it{y}#right|_{y=0} [(MeV/#it{c})^{-3}]";
+    TString ytitle = "1/#it{m}_{t}^{2} #left(d^{2}#it{N}/d#it{m}_{t}d#it{y}#right)_{y=0} [(MeV/#it{c}^{2})^{-3}]";
+    TString xtitle_pt = "#it{p}_{T} [MeV/#it{c}]";
+   // TString ytitle_pt = "#left.d^{2}#it{N}/d#it{p}_{t}d#it{y}#right|_{y=0} [(MeV/#it{c})^{-1}]";
+    TString ytitle_pt = "#left(d^{2}#it{N}/d#it{p}_{t}d#it{y}#right)_{y=0} [(MeV/#it{c})^{-1}]";
+
+    // Create histograms
+    for (int id = 0; id < _N_IDS_; ++id)
+    {
+        TString txtid = idToTxt(id);
+        for(Int_t m=0;m<_N_HISTOGRAMS_;m++)
+        {
+            if (m == 0) {
+                H1D_rap[id][0] = new TH1D(Form("H0_rap_pid%s",txtid.Data()), titles(ids[id],0), rapBins, rapMin, rapMax);
+                H1D_rap[id][0]->Sumw2();
+            } else {
+                H1D_rap[id][m] = (TH1D*)  H1D_rap[id][0]->Clone(Form("H%i_rap_pid%s",m,txtid.Data()));
+            }
+            H1D_rap[id][m]->SetTitle(titles(ids[id],m));
+            setTH1(H1D_rap[id][m],"#it{y}","d#it{N}/d#it{y}",m+1);
+            H1D_rap[id][m]->GetXaxis()->SetNdivisions(507);
+            H1D_rap[id][m]->SetLineColor(TColor::GetColor(colorHex[m].c_str()));
+            H1D_rap[id][m]->SetMarkerColor(TColor::GetColor(colorHex[m].c_str()));
+            H1D_rap[id][m]->SetMarkerStyle(1);
+            H1D_rap[id][m]->SetLineWidth(LINE_WIDTH);
+            for(int i = 0; i < _N_RAP_;i++)
+            {
+                if (m == 0) {
+                    H1D[id][0][i] = new TH1D(Form("H0_%s_pid%s_%s",param.ToString().Data(),txtid.Data(),rapRange[i].Data()), titles(ids[id],0), XBins, XMin, XMax);
+                    H1D[id][0][i]->Sumw2();
+                    if (i < _N_RAP_PT_) {
+                        H1D_pt[id][0][i] = new TH1D(Form("H0_pt_%s_pid%s_%s",param.ToString().Data(),txtid.Data(),rapRangePt[i].Data()), titles(ids[id],0), 17, 12.5, 862.5);
+                        H1D_pt[id][0][i]->Sumw2();
+                    }
+                } else {
+                    H1D[id][m][i] = (TH1D*)  H1D[id][0][i]->Clone(Form("H%i_%s_pid%s_%s",m,param.ToString().Data(),txtid.Data(),rapRange[i].Data()));
+                    if (i < _N_RAP_PT_) {
+                        H1D_pt[id][m][i] = (TH1D*)  H1D_pt[id][0][i]->Clone(Form("H%i_pt_%s_pid%s_%s",m,param.ToString().Data(),txtid.Data(),rapRangePt[i].Data()));
+                    }
+                }
+                H1D[id][m][i]->SetTitle(titles(ids[id],m));
+                setTH1(H1D[id][m][i],xtitle,ytitle,m+1);
+                H1D[id][m][i]->GetXaxis()->SetNdivisions(507);
+                H1D[id][m][i]->SetLineColor(TColor::GetColor(colorHex[m].c_str()));
+                H1D[id][m][i]->SetMarkerColor(TColor::GetColor(colorHex[m].c_str()));
+                H1D[id][m][i]->SetMarkerStyle(1);
+                H1D[id][m][i]->SetLineWidth(LINE_WIDTH);
+                if (i < _N_RAP_PT_) {
+                    H1D_pt[id][m][i]->SetTitle(titles(ids[id],m));
+                    setTH1(H1D_pt[id][m][i],xtitle_pt,ytitle_pt,m+1);
+                    H1D_pt[id][m][i]->GetXaxis()->SetNdivisions(507);
+                    H1D_pt[id][m][i]->SetLineColor(TColor::GetColor(colorHex[m].c_str()));
+                    H1D_pt[id][m][i]->SetMarkerColor(TColor::GetColor(colorHex[m].c_str()));
+                    H1D_pt[id][m][i]->SetMarkerStyle(1);
+                    H1D_pt[id][m][i]->SetLineWidth(LINE_WIDTH);
+                }
+            }
+        }
+    }
+    // Fill histograms
+    Float_t Rap, Pt, Mt, M0;
+    Int_t   fatherpid;
+    Entries = Chain->GetEntries();
+    cout << "Entries " << Entries << endl;
+    for(Int_t i=0; i<Entries; i++)
+    {
+        Chain->GetEntry(i);
+        Particle.FromStruct(ParticleStruct);
+        int index = indexOf(_N_IDS_, ids, Particle.pid);
+        if(index == -1)
+            continue;
+        if(Particle.E() == Particle.Pz())
+            continue;
+        Rap = 0.5 * TMath::Log((Particle.E()+Particle.Pz()) / (Particle.E()-Particle.Pz()));
+        fatherpid = Particle.fatherpid;
+        Pt  = TMath::Sqrt(Particle.Px()*Particle.Px() + Particle.Py()*Particle.Py())*1000.;
+        Mt  = TMath::Sqrt(Particle.GetMass()*Particle.GetMass() + Particle.Px()*Particle.Px() + Particle.Py()*Particle.Py())*1000.;
+        M0  = Particle.GetMass()*1000.;
+        if (!TMath::Finite(Mt))
+            continue;
+
+        Float_t deno = 1./(Mt*Mt);
+       // Float_t deno = 1;
+        int rapElement = getRapBin(Rap);
+        if(rapElement != -1) //rapidity range has to be equal to y bin width
+        {
+            H1D[index][0][rapElement]->Fill(Mt-M0, deno);
+            const int fdindx = fatherIndex(Particle.pid, fatherpid);
+
+            if (fdindx > 0) {
+                H1D[index][fdindx][rapElement]->Fill(Mt-M0, deno);
+            }
+        }
+        rapElement = getRapBinPt(Rap);
+        if(rapElement != -1) //rapidity range has to be equal to y bin width
+        {
+            H1D_pt[index][0][rapElement]->Fill(Pt);
+            const int fdindx = fatherIndex(Particle.pid, fatherpid);
+
+            if (fdindx > 0) {
+                H1D_pt[index][fdindx][rapElement]->Fill(Pt);
+            }
+        }
+        H1D_rap[index][0]->Fill(Rap);
+        const int fdindx = fatherIndex(Particle.pid, fatherpid);
+
+        if (fdindx > 0) {
+            H1D_rap[index][fdindx]->Fill(Rap);
+        }
+    }
+
+    delete Chain;
+
+    if (Entries <= 0) {
+        return subfigures;
+    }
+
+    TFile *expFilePiM = new TFile("pionsNeg2.root");
+    TFile *expFilePiP = new TFile("pionsPos2.root");
+    TFile *expFileP   = new TFile("protons3.root");
+
+    TFile *inFileExpPt = new TFile("AuAu_exp_Fig3.root","read");                                                                                           
+    TH2F *hRatioPrimer = nullptr;
+    TH2F *hRatioPrimerPt = nullptr;
+
+    // Rescale histograms
+    TFile *out = new TFile(aOutDir+"/hists2.root","RECREATE");
+    for (int id = 0; id < _N_IDS_; ++id)
+    {
+        for(Int_t i=0; i<_N_HISTOGRAMS_; i++) {
+            H1D_rap[id][i]->Scale(1.0 / (Events * rapdX));
+            H1D_rap[id][i]->Write();
+        }
+        for(int j = 0; j < _N_RAP_; j++)
+        {
+            TString txtid = TString::Itoa(abs(ids[id]),10);
+            if (ids[id] < 0)
+                txtid.Prepend("m");
+
+            for(Int_t i=0; i<_N_HISTOGRAMS_; i++) {
+                if(id == 2) { //if it's a proton
+                    H1D[id][i][j]->Scale(1.0 / (Events * rapdX * dX * scaleFactor));   //stary czynnik dla protonów to 1.61        nowy czynnik to (stara krotność/nowa krotność) 1.23
+                    if (j < _N_RAP_PT_) {
+                        H1D_pt[id][i][j]->Scale(1.0 / (Events * rapdX * dPt * scaleFactor));   //stary czynnik dla protonów to 1.61        nowy czynnik to (stara krotność/nowa krotność) 1.23
+                    }
+                } else {
+                    H1D[id][i][j]->Scale(1.0 / (Events * rapdX * dX ));
+                    if (j < _N_RAP_PT_) {
+                        H1D_pt[id][i][j]->Scale(1.0 / (Events * rapdX * dPt ));
+                    }
+                }
+            }
+            // rapdX : szerokosc binu w Y
+            // dX : szerokosc binu w mt
+
+            // ##########################################################################
+            // # PLOT HISTOGRAMS
+            // ##########################################################################
+            if (id == 0 && j == 0) {
+                hRatioPrimer = new TH2F(Form("%s_ratioPrimer",H1D[id][0][j]->GetName()), "",
+                        H1D[id][0][j]->GetNbinsX(),H1D[id][0][j]->GetXaxis()->GetXmin(),H1D[id][0][j]->GetXaxis()->GetXmax(),100,0,2.2);
+                hRatioPrimerPt = new TH2F(Form("%s_ratioPrimerPt",H1D_pt[id][0][j]->GetName()), "",
+                        H1D_pt[id][0][j]->GetNbinsX(),H1D_pt[id][0][j]->GetXaxis()->GetXmin(),H1D_pt[id][0][j]->GetXaxis()->GetXmax(),100,0,2.2);
+            }
+            TFile *expFile = nullptr;
+            if(id == 0) //pi-
+            {
+                expFile  = expFilePiM;
+
+            }
+            else if(id == 1)    //pi+
+            {
+                expFile  = expFilePiP;
+            }
+            else if(id == 2)    //prot
+            {
+                expFile  = expFileP;
+            }
+            TString strParam = Form("#splitline{%s %.1f, %s %.4f,}{%s %.1f}","T = ",Temp,"H = ",Hubb,"#delta = ",delt);
+            ToReturn result = make_figure(id, j, H1D, hRatioPrimer, xtitle, ytitle, rapRange[j], rapName[j], param.ToString(), expFile, graphName[j], 
+                    strParam, aOutDir);
+            out->cd();
+            for (int i = 0; i <= maxHist(ids[id]); ++i) {
+                //H1D[id][i][j]->Write(Form("H0_pid%s_%s",txtid.Data(),rapRange[j].Data()));
+                H1D[id][i][j]->Write();
+            }
+            result.legendPart ->Write();
+
+            if(id < 3 && j < _N_RAP_EXP_) {
+                result.hExp->Write(Form("%s_pid%s", result.hExp->GetName(), txtid.Data()));
+            }
+            subfigures.first[id][j] = result.canvases;            
+
+            if (j < _N_RAP_PT_ && id < 2) {
+                result = make_figure(id, j, H1D_pt, hRatioPrimerPt, xtitle_pt, ytitle_pt, rapRangePt[j], rapNamePt[j], param.ToString(), inFileExpPt, graphNamePt[j+2*id], 
+                        strParam, aOutDir);
+                for (int i = 0; i <= maxHist(ids[id]); ++i) {
+                   // H1D_pt[id][i][j]->Write(Form("H0_pt_pid%s_%s",txtid.Data(),rapRange[j].Data()));
+                    H1D_pt[id][i][j]->Write();
+                }
+                result.hExp->Write();
+                subfigures.second[id][j] = result.canvases;            
+            }
+        }
+    }
+    //deleteing all objects to use less memory
+/*
+    out->Close("R");
+
+    for (int id = 0; id < _N_IDS_; ++id) {
+        for (int i = 0; i <= maxHist(ids[id]); ++i) {
+            delete H1D_rap[id][i];
+            for (int j = 0; j < _N_RAP_; ++j) {
+                delete H1D[id][i][j];
+                if (j < _N_RAP_PT_) {
+                    delete H1D_pt[id][i][j];
+                }
+            }
+        }
+    }
+*/
+    return subfigures;
+}

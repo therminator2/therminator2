@@ -1,4 +1,5 @@
 #include "TMath.h"
+#include "hphysicsconstants.h"
 
 double integrate_mt(TH1 *h, float from, float to, bool useNextWhenEmpty = true) {
     float sum = 0;
