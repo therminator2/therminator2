@@ -22,3 +22,5 @@ cout
 cerr
 stdour
 stderr
+macro/*.d
+macro/*_ACLiC_dict*
