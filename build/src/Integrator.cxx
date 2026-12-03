@@ -345,38 +345,61 @@ double Integrator::Integrate(ParticleType* aPartType)
   return tMulti;
 }
 
+// Finds the radius at which the multiplicity of protons is aRequiredProtons. A single integration has a statistical
+// error of a few per cent, much more than the wanted precision: the multiplicity at a radius is the average of
+// kAveraged integrations, with the error of the average from their spread. The multiplicity grows about like R^3,
+// so the radius is scaled with (required / average)^(1/3), until the required multiplicity is within
+// max(kTolerance, 2 * error) of the average.
 void Integrator::AdjustRadius(Model_SR * aModel, double aRequiredProtons) {
-  static const Double_t tEps = 0.05;
+  static const Double_t kTolerance = 0.05;
+  static const Int_t kAveraged = 16;
+  static const Int_t kMaxRounds = 10;
   ParticleType *tProtonType = this->mDB->GetParticleType("pr0938plu");
-  Double_t tMult = this->Integrate(tProtonType);
-  Int_t tIteration = 1;
+  // Average multiplicity of protons at the current radius, and its error
+  auto tAverage = [&](Double_t &aError) {
+    Double_t tSum = 0, tSum2 = 0;
+    for (Int_t i = 0; i < kAveraged; i++) {
+      Double_t tMult = this->Integrate(tProtonType);
+      tSum += tMult;
+      tSum2 += tMult * tMult;
+    }
+    Double_t tMean = tSum / kAveraged;
+    aError = TMath::Sqrt(TMath::Max(0., tSum2 / kAveraged - tMean * tMean) / (kAveraged - 1));
+    return tMean;
+  };
   // Beyond this radius the flow is faster than light: the radius stays below it, halving the distance to it
   // when a step would cross it, after checking once that the required multiplicity is reached below it
   Double_t tLimitR = 0.999 * aModel->GetMaxR();
   bool tLimitChecked = false;
-  while (TMath::Abs(tMult - aRequiredProtons) > tEps) {
+  Double_t tError;
+  Double_t tMult = tAverage(tError);
+  for (Int_t tRound = 1; ; tRound++) {
     Double_t tOldR = aModel->GetR();
-    Double_t tF = TMath::Power(aRequiredProtons / tMult, 1./3);
-    tF = (tF - 1)/tIteration + 1;
-    Double_t tNewR = tOldR * tF;
+    cout << "Round " << tRound << ": radius " << tOldR * kHbarC << " fm, multiplicity of protons " << tMult << " +- "
+         << tError << " (average of " << kAveraged << "), required " << aRequiredProtons << endl;
+    if (TMath::Abs(tMult - aRequiredProtons) <= TMath::Max(kTolerance, 2 * tError)) break;
+    if (tRound == kMaxRounds) {
+      PRINT_MESSAGE("<Integrator::AdjustRadius>\tNo convergence after " << kMaxRounds << " rounds, using the radius "
+                    << tOldR * kHbarC << " fm");
+      break;
+    }
+    Double_t tNewR = tOldR * TMath::Power(aRequiredProtons / tMult, 1./3);
     if (!(tNewR < tLimitR)) {
       if (!tLimitChecked) {
         aModel->SetR(tLimitR);
-        Double_t tLimitMult = this->Integrate(tProtonType);
-        if (tLimitMult < aRequiredProtons) {
+        Double_t tLimitError;
+        Double_t tLimitMult = tAverage(tLimitError);
+        if (tLimitMult + 2 * tLimitError < aRequiredProtons) {
           PRINT_MESSAGE("<Integrator::AdjustRadius>\tThe required multiplicity of protons " << aRequiredProtons
                         << " needs a flow faster than light: at the largest radius " << tLimitR * kHbarC
-                        << " fm the multiplicity is " << tLimitMult);
+                        << " fm the multiplicity is " << tLimitMult << " +- " << tLimitError);
           exit(_ERROR_GENERAL_UNSUPORTED_VALUE_);
         }
         tLimitChecked = true;
       }
       tNewR = 0.5 * (tOldR + tLimitR);
     }
-    cout << "Iteration " << tIteration << ", required mult. = " << aRequiredProtons << ", actual mult = " << tMult;
-    cout << ", changing radius from " << tOldR << " to " << tNewR << endl;
     aModel->SetR(tNewR);
-    tMult = this->Integrate(tProtonType);
-    tIteration++;
+    tMult = tAverage(tError);
   }
 }
