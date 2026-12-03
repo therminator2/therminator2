@@ -7,16 +7,25 @@ and their SLURM logs to <outputdir>/out/slurm-<job>_<task>.out. For every parame
   - merges <set>_file*/sr/event*.root into <outputdir>/<set>/events.root with hadd,
   - merges <set>_file*/controlHists.root (histograms of the Coulomb afterburner) into <outputdir>/<set>/controlHists.root,
   - copies the other files of <set>_file<ref>/sr (events.ini, SR.ini, fmultiplicity_*.txt) to <outputdir>/<set>/,
-    for reference; <ref> is the highest job number of the set unless given with --reference,
+    for reference; <ref> is the highest number of the newly merged jobs unless given with --reference,
   - copies the SLURM log of that job (the one that prints "par3 = .../<set>_file<ref>") to <outputdir>/<set>/,
   - removes the directories <set>_file* whose files were merged.
 Directories of jobs without event files (failed or still running) are kept and listed at the end.
+
+Adding jobs later: if <set>/events.root exists, the new jobs are merged into it (not replacing it). The merged jobs
+are recorded in <set>/merged_jobs.txt (seed, directory, size and time of the event files), so that
+  - jobs already merged (e.g. kept with --keep) are not merged twice; without --keep they are now removed,
+  - jobs with a seed that has already been merged (from a resubmission with the same seeds: submitNoNumpy.py
+    starts the seeds from the same prime numbers every time) are not merged, but kept and listed.
+
 Needs hadd in PATH (source thisroot.sh first). Try it with --dry-run first: the removal cannot be undone.
 
 Usage: mergeJobOutput.py <outputdir> [--dry-run] [--keep] [--reference N]
 """
 
 import argparse
+import datetime
+import os
 import re
 import shutil
 import subprocess
@@ -25,18 +34,23 @@ from pathlib import Path
 
 JOB_DIR = re.compile(r"^(H[^_]+_E[^_]+_D[^_]+)_file(\d+)$")
 EVENT_FILE = re.compile(r"^event\d{3}\.root$")
+LEDGER = "merged_jobs.txt"
 
 
 def run_hadd(target, sources, dry_run):
-    """Merges sources into target with hadd; returns True on success."""
-    command = ["hadd", "-f", str(target)] + [str(s) for s in sources]
+    """Merges sources into target with hadd, through a temporary file, so that target may be one of the sources and
+    is replaced only if hadd succeeds; returns True on success."""
     print(f"    hadd -f {target} <{len(sources)} files>")
     if dry_run:
         return True
+    temporary = target.with_name(target.name + ".tmp")
+    command = ["hadd", "-f", str(temporary)] + [str(s) for s in sources]
     result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    if result.returncode != 0 or not target.is_file():
+    if result.returncode != 0 or not temporary.is_file():
         print(f"    ERROR: hadd failed (exit code {result.returncode}):\n{result.stdout}")
+        temporary.unlink(missing_ok=True)
         return False
+    os.replace(temporary, target)
     return True
 
 
@@ -47,12 +61,44 @@ def find_log(log_dir, job_dir_name):
     return max(logs, key=lambda log: log.stat().st_mtime) if logs else None
 
 
+def read_seed(job):
+    """The seed of the job from its events.ini, or None if not found or if the seed is taken from the time."""
+    for ini in (job / "sr" / "events.ini", job / "events.ini"):
+        if ini.is_file():
+            text = ini.read_text(errors="replace")
+            randomize = re.search(r"^\s*Randomize\s*=\s*(\d+)", text, re.MULTILINE)
+            seed = re.search(r"^\s*Seed\s*=\s*(\d+)", text, re.MULTILINE)
+            if randomize and randomize.group(1) != "0":
+                return None
+            return seed.group(1) if seed else None
+    return None
+
+
+def fingerprint(event_files):
+    """Identifies the event files of one job: names, sizes and modification times."""
+    return ",".join(f"{f.name}:{f.stat().st_size}:{f.stat().st_mtime_ns}" for f in event_files)
+
+
+def read_ledger(path):
+    """Seeds and fingerprints of the jobs already merged, from the ledger file."""
+    seeds, fingerprints = set(), set()
+    if path.is_file():
+        for line in path.read_text().splitlines():
+            fields = line.split("\t")
+            if len(fields) >= 3 and not line.startswith("#"):
+                if fields[0] != "-":
+                    seeds.add(fields[0])
+                fingerprints.add(fields[2])
+    return seeds, fingerprints
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("outputdir", type=Path, help="output directory of one submission (outputdir in submitNoNumpy.py)")
     parser.add_argument("--dry-run", action="store_true", help="only print what would be done")
     parser.add_argument("--keep", action="store_true", help="do not remove the job directories")
-    parser.add_argument("--reference", type=int, help="job number whose sr files and log are copied (default: the highest)")
+    parser.add_argument("--reference", type=int,
+                        help="job number whose sr files and log are copied (default: the highest newly merged)")
     args = parser.parse_args()
 
     outputdir = args.outputdir.resolve()
@@ -71,71 +117,100 @@ def main():
         sys.exit(f"No directories H*_E*_D*_file* in {outputdir}")
     print(f"{len(sets)} parameter set(s) in {outputdir}: {', '.join(sorted(sets))}")
 
-    incomplete = []
-    failed_sets = []
+    incomplete, repeated_seeds, failed_sets = [], [], []
     for name in sorted(sets):
         jobs = sets[name]
         print(f"\n{name}: {len(jobs)} job directories")
         target_dir = outputdir / name
-        if not args.dry_run:
-            target_dir.mkdir(exist_ok=True)
+        merged_events = target_dir / "events.root"
+        merged_hists = target_dir / "controlHists.root"
+        ledger = target_dir / LEDGER
+        merged_seeds, merged_fingerprints = read_ledger(ledger)
+        if merged_events.is_file() and not ledger.is_file():
+            print(f"  WARNING: {merged_events} exists without {LEDGER}: cannot check whether jobs are merged twice")
 
-        # Event files and histograms of the jobs; jobs without event files are not merged and not removed
-        event_files, hist_files, merged_jobs = [], [], []
+        # Sort the jobs: new ones are merged, the ones already merged are only removed,
+        # the ones without event files or with a seed already merged are kept
+        new_jobs, done_jobs = {}, []
         for number in sorted(jobs):
             job = jobs[number]
             events = sorted(f for f in (job / "sr").glob("event*.root") if EVENT_FILE.match(f.name))
             if not events:
                 incomplete.append(job)
                 continue
-            event_files += events
-            merged_jobs.append(number)
-            hists = job / "controlHists.root"
-            if hists.is_file():
-                hist_files.append(hists)
-        print(f"  {len(merged_jobs)} jobs with event files, {len(jobs) - len(merged_jobs)} without")
-        if not merged_jobs:
-            failed_sets.append(name)
-            continue
-
-        ok = run_hadd(target_dir / "events.root", event_files, args.dry_run)
-        if ok and hist_files:
-            ok = run_hadd(target_dir / "controlHists.root", hist_files, args.dry_run)
-        if not ok:
-            failed_sets.append(name)
-            continue
-
-        # Reference files: sr of one job (without its event files, which are in events.root) and its log
-        reference = args.reference if args.reference is not None else max(merged_jobs)
-        if reference not in jobs:
-            print(f"  WARNING: no job directory {name}_file{reference}, no reference files copied")
-        else:
-            for f in sorted((jobs[reference] / "sr").iterdir()):
-                if f.is_file() and not EVENT_FILE.match(f.name):
-                    print(f"    copy {f.relative_to(outputdir)}")
-                    if not args.dry_run:
-                        shutil.copy2(f, target_dir / f.name)
-            log = find_log(outputdir / "out", jobs[reference].name) if (outputdir / "out").is_dir() else None
-            if log is None:
-                print(f"  WARNING: no SLURM log of {jobs[reference].name} in {outputdir / 'out'}")
+            seed, stamp = read_seed(job), fingerprint(events)
+            if stamp in merged_fingerprints:
+                done_jobs.append(number)
+            elif seed is not None and (seed in merged_seeds or seed in (s for s, _, _ in new_jobs.values())):
+                repeated_seeds.append((job, seed))
             else:
-                print(f"    copy {log.relative_to(outputdir)}")
-                if not args.dry_run:
-                    shutil.copy2(log, target_dir / log.name)
+                new_jobs[number] = (seed, stamp, events)
+        print(f"  {len(new_jobs)} new jobs to merge, {len(done_jobs)} merged before, "
+              f"{len(jobs) - len(new_jobs) - len(done_jobs)} kept (no event files or seed merged before)")
+
+        if new_jobs:
+            if not args.dry_run:
+                target_dir.mkdir(exist_ok=True)
+            event_files = [f for _, _, events in new_jobs.values() for f in events]
+            hist_files = [jobs[n] / "controlHists.root" for n in new_jobs if (jobs[n] / "controlHists.root").is_file()]
+            if merged_events.is_file():
+                print(f"    adding to the existing {merged_events.relative_to(outputdir)}")
+                event_files.insert(0, merged_events)
+            if hist_files and merged_hists.is_file():
+                hist_files.insert(0, merged_hists)
+            ok = run_hadd(merged_events, event_files, args.dry_run)
+            if ok and hist_files:
+                ok = run_hadd(merged_hists, hist_files, args.dry_run)
+            if not ok:
+                failed_sets.append(name)
+                continue
+
+            # Record the merged jobs, so that they are never merged again
+            if not args.dry_run:
+                now = datetime.datetime.now().isoformat(timespec="seconds")
+                with ledger.open("a") as f:
+                    if ledger.stat().st_size == 0:
+                        f.write("# seed\tjob directory\tevent files (name:size:mtime_ns)\tmerged\n")
+                    for number, (seed, stamp, _) in new_jobs.items():
+                        f.write(f"{seed if seed is not None else '-'}\t{jobs[number].name}\t{stamp}\t{now}\n")
+
+            # Reference files: sr of one job (without its event files, which are in events.root) and its log
+            reference = args.reference if args.reference is not None else max(new_jobs)
+            if reference not in jobs:
+                print(f"  WARNING: no job directory {name}_file{reference}, no reference files copied")
+            else:
+                for f in sorted((jobs[reference] / "sr").iterdir()):
+                    if f.is_file() and not EVENT_FILE.match(f.name):
+                        print(f"    copy {f.relative_to(outputdir)}")
+                        if not args.dry_run:
+                            shutil.copy2(f, target_dir / f.name)
+                log = find_log(outputdir / "out", jobs[reference].name) if (outputdir / "out").is_dir() else None
+                if log is None:
+                    print(f"  WARNING: no SLURM log of {jobs[reference].name} in {outputdir / 'out'}")
+                else:
+                    print(f"    copy {log.relative_to(outputdir)}")
+                    if not args.dry_run:
+                        shutil.copy2(log, target_dir / log.name)
 
         if not args.keep:
-            for number in merged_jobs:
+            to_remove = list(new_jobs) + done_jobs
+            for number in sorted(to_remove):
                 if args.dry_run:
                     print(f"    remove {jobs[number].name}")
                 else:
                     shutil.rmtree(jobs[number])
-            if not args.dry_run:
-                print(f"  removed {len(merged_jobs)} job directories")
+            if to_remove and not args.dry_run:
+                print(f"  removed {len(to_remove)} job directories")
 
     if incomplete:
         print(f"\nKept {len(incomplete)} job directories without event files:")
         for job in incomplete:
             print(f"  {job.name}")
+    if repeated_seeds:
+        print(f"\nWARNING: kept {len(repeated_seeds)} job directories not merged, because their seeds were merged "
+              f"before (resubmission with the same seeds?):")
+        for job, seed in repeated_seeds:
+            print(f"  {job.name} (seed {seed})")
     if failed_sets:
         print(f"\nNot merged: {', '.join(failed_sets)}")
         sys.exit(1)
