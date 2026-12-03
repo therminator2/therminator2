@@ -313,45 +313,48 @@ std::pair<double, double> Model_SR::GetIntegrand(ParticleType* aPartType, bool f
             tParser->ReadXML(tLib);
             delete tParser;
             Vector3D *tVectorR = tLib->GetXMLTag("VECTOR3D", "name","R")->GetXMLVector3D();
-            if (mH < tVectorR->GetXMin()) {
-                Warning("Model_SR::ReadParameters", "The value of H = %f outside of the range (%f, %f), using %f",
-                    mH, tVectorR->GetXMin(), tVectorR->GetXMax(), tVectorR->GetXMin());
-                mH = tVectorR->GetXMin();
+            double aH = mH;
+            double aDel = mDel;
+            double aEps = mEps;
+            if (aH < tVectorR->GetXMin()) {
+                Warning("Model_SR::ReadParameters", "The value of H = %f outside of the range (%f, %f), using %f to search for starting radius value",
+                    aH, tVectorR->GetXMin(), tVectorR->GetXMax(), tVectorR->GetXMin());
+                aH = tVectorR->GetXMin();
             }
-            if (mH > tVectorR->GetXMax()) {
-                Warning("Model_SR::ReadParameters", "The value of H = %f outside of the range (%f, %f), using %f",
-                    mH, tVectorR->GetXMin(), tVectorR->GetXMax(), tVectorR->GetXMax());
-                mH = tVectorR->GetXMax();
+            if (aH > tVectorR->GetXMax()) {
+                Warning("Model_SR::ReadParameters", "The value of H = %f outside of the range (%f, %f), using %f to search for starting radius value",
+                    aH, tVectorR->GetXMin(), tVectorR->GetXMax(), tVectorR->GetXMax());
+                aH = tVectorR->GetXMax();
             }
-            if (mEps < tVectorR->GetYMin()) {
-                Warning("Model_SR::ReadParameters", "The value of epsilon = %f outside of the range (%f, %f), using %f",
-                    mEps, tVectorR->GetYMin(), tVectorR->GetYMax(), tVectorR->GetYMin());
-                mEps = tVectorR->GetYMin();
+            if (aEps < tVectorR->GetYMin()) {
+                Warning("Model_SR::ReadParameters", "The value of epsilon = %f outside of the range (%f, %f), using %f to search for starting radius value",
+                    aEps, tVectorR->GetYMin(), tVectorR->GetYMax(), tVectorR->GetYMin());
+                aEps = tVectorR->GetYMin();
             }
-            if (mEps > tVectorR->GetYMax()) {
-                Warning("Model_SR::ReadParameters", "The value of epsilon = %f outside of the range (%f, %f), using %f",
-                    mEps, tVectorR->GetYMin(), tVectorR->GetYMax(), tVectorR->GetYMax());
-                mEps = tVectorR->GetYMax();
+            if (aEps > tVectorR->GetYMax()) {
+                Warning("Model_SR::ReadParameters", "The value of epsilon = %f outside of the range (%f, %f), using %f to search for starting radius value",
+                    aEps, tVectorR->GetYMin(), tVectorR->GetYMax(), tVectorR->GetYMax());
+                aEps = tVectorR->GetYMax();
             }
-            if (mDel < tVectorR->GetXMin()) {
-                Warning("Model_SR::ReadParameters", "The value of delta = %f outside of the range (%f, %f), using %f",
-                    mDel, tVectorR->GetZMin(), tVectorR->GetZMax(), tVectorR->GetZMin());
-                mDel = tVectorR->GetZMin();
+            if (aDel < tVectorR->GetXMin()) {
+                Warning("Model_SR::ReadParameters", "The value of delta = %f outside of the range (%f, %f), using %f to search for starting radius value",
+                    aDel, tVectorR->GetZMin(), tVectorR->GetZMax(), tVectorR->GetZMin());
+                aDel = tVectorR->GetZMin();
             }
-            if (mDel > tVectorR->GetZMax()) {
-                Warning("Model_SR::ReadParameters", "The value of delta = %f outside of the range (%f, %f), using %f",
-                    mDel, tVectorR->GetZMin(), tVectorR->GetZMax(), tVectorR->GetZMax());
-                mDel = tVectorR->GetZMax();
+            if (aDel > tVectorR->GetZMax()) {
+                Warning("Model_SR::ReadParameters", "The value of delta = %f outside of the range (%f, %f), using %f to search for starting radius value",
+                    aDel, tVectorR->GetZMin(), tVectorR->GetZMax(), tVectorR->GetZMax());
+                aDel = tVectorR->GetZMax();
             }
 
             unsigned int tI,tJ,tK;
-            if (PointInGrid(tVectorR, mH, mEps, mDel, tI, tJ, tK)) {
+            if (PointInGrid(tVectorR, aH, aEps, aDel, tI, tJ, tK)) {
                 cout << "(i,j,k) = (" << tI << "," << tJ << "," << tK << ")" << endl;
                 mR = tVectorR->operator()(tI, tJ, tK) / kHbarC;;
-                cout << "Found in grid R = " << mR * kHbarC << " fm for (H, epsilon, delta) = (" << mH << "," << mEps << "," << mDel << ")" << endl;
+                cout << "Found in grid R = " << mR * kHbarC << " fm for (H, epsilon, delta) = (" << aH << "," << aEps << "," << aDel << ")" << endl;
             } else {
-                mR = tVectorR->Interpolate(mH, mEps, mDel) / kHbarC;;
-                cout << "Interpolated in grid R = " << mR * kHbarC << " fm for (H, epsilon, delta) = (" << mH << "," << mEps << "," << mDel << ")" << endl;
+                mR = tVectorR->Interpolate(aH, aEps, aDel) / kHbarC;;
+                cout << "Interpolated in grid R = " << mR * kHbarC << " fm for (H, epsilon, delta) = (" << aH << "," << aEps << "," << aDel << ")" << endl;
             }
         } catch (TString &tError) {
             PRINT_MESSAGE("<Model_SR::ReadParameters>\tCaught exception " << tError);
