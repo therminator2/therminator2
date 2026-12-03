@@ -1,5 +1,6 @@
 #include <iostream>
 #include "TString.h"
+#include "TSystem.h"
 #include "/u/harabasz/HistogramTemplate/decorate_twopanels.C"
 
 #include <vector>
@@ -46,6 +47,37 @@ void createPlots(AllSubfigures allSubfigures, TString outName) {
     }
 }
 
+
+// Input of figure_distmt2 for one parameter set: <name>/<set>/events.root if the jobs have been merged
+// with mergeJobOutput.py, otherwise the pattern <name>/<set>_fileNUM/sr/ of the job directories
+TString eventSource(const TString &name, const TString &set, int dirs, int files)
+{
+    TString merged = Form("%s/%s/events.root", name.Data(), set.Data());
+    TString jobs = Form("%s/%s_fileNUM/sr/", name.Data(), set.Data());
+
+    int jobsWithEvents = 0;
+    for (int j = 1; j <= dirs; ++j) {
+        TString dir = jobs;
+        dir.ReplaceAll("NUM", TString::Itoa(j, 10));
+        for (int i = 0; i < files; ++i) {
+            if (!gSystem->AccessPathName(Form("%sevent%03i.root", dir.Data(), i))) {
+                ++jobsWithEvents;
+                break;
+            }
+        }
+    }
+
+    if (gSystem->AccessPathName(merged)) {
+        cout << set << ": not merged, reading " << jobsWithEvents << " job directories" << endl;
+        return jobs;
+    }
+    cout << set << ": merged, reading " << merged << endl;
+    if (jobsWithEvents > 0) {
+        cout << "WARNING: " << set << ": " << jobsWithEvents << " job directories with event files besides "
+             << merged << " are ignored (merged with --keep, or finished after the merging)" << endl;
+    }
+    return merged;
+}
 
 void testDistmt()
 {
@@ -127,7 +159,7 @@ void testDistmt()
 
         cout << endl << "H = " << Hubb << "\t eps = " << epsi <<  "\t delta = " << delt << endl;
 
-        TString aEventDir = Form("%s/%s_fileNUM/sr/",name.Data(),param.ToString().Data());
+        TString aEventDir = eventSource(name, param.ToString(), aEventDirs, aEventFiles);
         TString aOutName  = Form("%s/%s",outName.Data(),param.ToString().Data());
         std::pair<Subfigures, Subfigures> subfigures = figure_distmt2(aEventDir,aEventDirs,aOutName,temp,param,aEventFiles);
 

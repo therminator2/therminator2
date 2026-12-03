@@ -29,6 +29,7 @@
 #include <iostream>
 #include <cstdio>
 #include <TChain.h>
+#include <TSystem.h>
 #include "./../build/include/ParticleCoor.h"
 #include "./../build/include/StructEvent.h"
 
@@ -77,6 +78,18 @@ TChain* events2chainBatch(TString aEventDir, Int_t aEventDirs, Int_t aEventFiles
 
     Int_t start  =  0;
     Int_t startC =  1;
+
+    // A single file (e.g. events.root merged by mergeJobOutput.py) instead of the pattern of directories
+    if (aEventDir.EndsWith(".root")) {
+        if (gSystem->AccessPathName(aEventDir)) {
+            cerr << "File not found: " << aEventDir << endl;
+        } else {
+            cerr << "Adding file: " << aEventDir << endl;
+            tChainParts->Add(aEventDir);
+            tChainEvent->Add(aEventDir);
+        }
+        aEventDirs = 0;
+    }
 
     for(Int_t j=startC; j<startC+aEventDirs; j++) {
 
