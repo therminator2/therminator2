@@ -1000,6 +1000,30 @@ int main(int argc, char **argv)
               std::fabs(tRun.finalMomenta[2].Y() - 0.1) + std::fabs(tRun.finalMomenta[2].Z() - 0.2), 0, 1e-7, false);
         Check("L: positions and times restored (1 = yes)", tRun.restored, 1, 0, false);
     }
+    // An event in which no particle has finite kinematics (from a freeze-out model with NaN multiplicities): no time
+    // steps can start, so the event must be left as it is, without spectators (they would get a NaN time)
+    Info("L. event without any particle of finite kinematics, with spectators switched on");
+    {
+        const double tNaN = std::numeric_limits<double>::quiet_NaN();
+        Configurator tConfig;
+        Parameter tWithSpectators{"CoulombUseSpectators", "1"};
+        tConfig.AddParameter(&tWithSpectators);
+        CoulombAfterburner tCoulomb(100, 0.1, 0., nullptr, &tDB);
+        tCoulomb.ReadParameters(&tConfig);
+        tCoulomb.Init();
+        Event tEvent;
+        std::list<Particle> *tList = tEvent.GetParticleList();
+        for (int i = 0; i < 2; ++i) {
+            Particle tParticle(tProton);
+            tParticle.SetParticlePX(tNaN, tNaN, 0.1, 0.2, tNaN, 1, 2, 3);
+            tList->push_back(tParticle);
+        }
+        tCoulomb.Apply(&tEvent);
+        Check("L (all non-finite): particles in the event, no spectators added", tList->size(), 2, 0, false);
+        Check("L (all non-finite): particles left unchanged (p_y, x) [GeV, GeV^-1]",
+              std::fabs(tList->front().Py() - 0.1) + std::fabs(tList->front().X() - 1), 0, 1e-7, false);
+        tCoulomb.Finalize();
+    }
 
     // ----- M. Close encounters, integrated with sub-steps (CoulombSubsteps = 1)
     // A proton passes a unit charge at impact parameters down to 0.01 fm, where the encounter lasts a fraction of the
@@ -1266,7 +1290,7 @@ int main(int argc, char **argv)
 
     // ----- K. Settings of the afterburner from the configuration
     // The defaults must be the values of the former constants, events.ini and events_template must contain all keys
-    // with these values, all keys must be read, and missing keys must keep the defaults.
+    // with these values (except sub-steps, switched on there), all keys must be read, and missing keys must keep the defaults.
     Info("K. settings of the afterburner from the configuration: defaults, events.ini, events_template, all keys, no keys");
     {
         const std::vector<std::string> tKeys = {"CoulombUseSpectators", "CoulombExtrapolateSpectators", "CoulombExtrapolateFireball",
@@ -1277,6 +1301,9 @@ int main(int argc, char **argv)
         // The former constants, and the defaults of the later settings (sub-steps off, sibling cut-off 1 fm, charges
         // as spheres of 1 fm)
         const std::vector<double> tFormerConstants = {1, 1, 1, 1, 1.0, -2, -2, -2, 0, 0.05, 1024, 1.0, 1.0, 1.0};
+        // events.ini and events_template: the same, but with sub-steps switched on
+        std::vector<double> tFileSettings = tFormerConstants;
+        tFileSettings[8] = 1;
         auto tSettings = [](const CoulombAfterburner &aCoulomb) {
             return std::vector<double>{(double)aCoulomb.m_UseSpectators, (double)aCoulomb.m_ExtrapolateSpectators,
                                        (double)aCoulomb.m_ExtrapolateFireball, (double)aCoulomb.m_FindProblem,
@@ -1318,8 +1345,8 @@ int main(int argc, char **argv)
                 Check((std::string("K: keys missing in ") + tFile).c_str(), tMissing, 0, 0, false);
                 CoulombAfterburner tCoulomb(1, 0.1, 0., nullptr, &tDB);
                 tCoulomb.ReadParameters(&tConfig);
-                Check((std::string("K: settings from ") + tFile + " different from the former constants").c_str(),
-                      tMismatches(tFile, tSettings(tCoulomb), tFormerConstants), 0, 0, false);
+                Check((std::string("K: settings from ") + tFile + " different from the expected ones").c_str(),
+                      tMismatches(tFile, tSettings(tCoulomb), tFileSettings), 0, 0, false);
             }
         } else {
             Info("K: no repository directory given, events.ini and events_template not checked");
