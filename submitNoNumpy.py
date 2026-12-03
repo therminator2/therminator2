@@ -203,15 +203,21 @@ NoFiles = 100
 #]
 # Case A
 ParamList = [
-    { "Hubb" : 0.010, "epsilon" : 0.0, "delta" : 0.2 },
-    { "Hubb" : 0.015, "epsilon" : 0.0, "delta" : 0.2 },
-    { "Hubb" : 0.020, "epsilon" : 0.0, "delta" : 0.2 },
-    { "Hubb" : 0.010, "epsilon" : 0.0, "delta" : 0.4 },
-    { "Hubb" : 0.015, "epsilon" : 0.0, "delta" : 0.4 },
-    { "Hubb" : 0.020, "epsilon" : 0.0, "delta" : 0.4 },
-    { "Hubb" : 0.010, "epsilon" : 0.0, "delta" : 0.6 },
-    { "Hubb" : 0.015, "epsilon" : 0.0, "delta" : 0.6 },
-    { "Hubb" : 0.020, "epsilon" : 0.0, "delta" : 0.6 },
+#    { "Hubb" : 0.010, "epsilon" : 0.0, "delta" : 0.2 },
+#    { "Hubb" : 0.015, "epsilon" : 0.0, "delta" : 0.2 },
+#    { "Hubb" : 0.020, "epsilon" : 0.0, "delta" : 0.2 },
+#    { "Hubb" : 0.010, "epsilon" : 0.0, "delta" : 0.4 },
+#    { "Hubb" : 0.015, "epsilon" : 0.0, "delta" : 0.4 },
+#    { "Hubb" : 0.020, "epsilon" : 0.0, "delta" : 0.4 },
+#    { "Hubb" : 0.010, "epsilon" : 0.0, "delta" : 0.6 },
+#    { "Hubb" : 0.015, "epsilon" : 0.0, "delta" : 0.6 },
+#    { "Hubb" : 0.020, "epsilon" : 0.0, "delta" : 0.6 },
+    { "Hubb" : 0.010, "epsilon" : 0.0, "delta" : 0.3 },
+    { "Hubb" : 0.015, "epsilon" : 0.0, "delta" : 0.3 },
+    { "Hubb" : 0.020, "epsilon" : 0.0, "delta" : 0.3 },
+    { "Hubb" : 0.0125, "epsilon" : 0.0, "delta" : 0.2 },
+    { "Hubb" : 0.0125, "epsilon" : 0.0, "delta" : 0.3 },
+    { "Hubb" : 0.0125, "epsilon" : 0.0, "delta" : 0.4 },
 ]
 
 #-------------------------------------------------------#
