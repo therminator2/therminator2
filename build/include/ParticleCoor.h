@@ -78,6 +78,7 @@ class ParticleCoor {
     Float_t Py() const { return py; }
     Float_t Pz() const { return pz; }
     Float_t E() const { return e; }
+    Float_t GetMass() const { return mass; }
 
     TVector3 VecP() const { return TVector3(px, py, pz); }
 
