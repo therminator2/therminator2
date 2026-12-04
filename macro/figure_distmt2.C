@@ -576,8 +576,12 @@ vector<TVirtualPad *> make_ratio_rap_figure(TH1D *H1D_rap[_N_IDS_][_N_HISTOGRAMS
         cout << "pi-/pi+ vs rapidity: " << gExp->GetN() << " experimental points from " << expFileRap->GetName() << endl;
     }
 
-    TH2F *hPrimer = new TH2F(Form("%s_rap_%s", hRatioPrimer->GetName(), txtid.Data()), "", 100, YMinRatio, YMaxRatio,
+    // Primer of the lower panel with the binning of the model histogram: decorate_twopanels takes the x range of the
+    // primer from the histogram in bin numbers, with another binning the range would come out wrong
+    TH2F *hPrimer = new TH2F(Form("%s_rap_%s", hRatioPrimer->GetName(), txtid.Data()), "",
+            hModel->GetNbinsX(), hModel->GetXaxis()->GetXmin(), hModel->GetXaxis()->GetXmax(),
             hRatioPrimer->GetNbinsY(), hRatioPrimer->GetYaxis()->GetXmin(), hRatioPrimer->GetYaxis()->GetXmax());
+    hPrimer->GetXaxis()->SetRangeUser(YMinRatio, YMaxRatio);
     vector<TVirtualPad *> canvases = decorate_twopanels(hModel, hPrimer, "hist c", xtitle, pionRatioName, "Exp / Model ratio", false, 1, 0, 1001, hModel->GetMaximum(), hModel->GetMinimum(), 0.1);
     hModel->SetTitle(pionRatioName + " (total)"); // has been erased in the decorate_twopanels function
     hModel->SetLineWidth(LINE_WIDTH);
