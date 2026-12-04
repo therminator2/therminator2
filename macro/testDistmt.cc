@@ -83,7 +83,7 @@ TString eventSource(const TString &name, const TString &set, int dirs, int files
     return merged;
 }
 
-void testDistmt(char paramsCase = 'a')
+void testDistmt(char paramsCase = 'b')
 {
     static ParticleCoor Particle;
     Int_t   Events;
