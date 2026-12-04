@@ -278,6 +278,9 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
         // The labels of the linear axis are up to 5 characters wide (0.025): with the offset 1.2 of decorate_twopanels
         // the subscript of the y axis title runs into them (1.45 is still not enough for pi+)
         H1D[id][0][j]->GetYaxis()->SetTitleOffset(1.6);
+        // The pad has no bottom margin: the label 0, centred on the lower edge, would be cut in half by the lower panel.
+        // Aligned to the bottom (31) it stands above the edge.
+        H1D[id][0][j]->GetYaxis()->ChangeLabelByValue(0., -1, -1, 31);
         if (id == 0) {
             H1D[id][0][j]->SetMaximum(0.07);
         } else {
