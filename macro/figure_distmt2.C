@@ -542,6 +542,12 @@ vector<TVirtualPad *> make_ratio_rap_figure(TH1D *H1D_rap[_N_IDS_][_N_HISTOGRAMS
     if (expFileRap != nullptr && !expFileRap->IsZombie()) {
         gExpPiM = (TGraphAsymmErrors*) expFileRap->Get(expDirRapPiM + "/" + expGraphRap);
         gExpPiP = (TGraphAsymmErrors*) expFileRap->Get(expDirRapPiP + "/" + expGraphRap);
+        for (auto [graph, dir] : {std::make_pair(gExpPiM, expDirRapPiM), std::make_pair(gExpPiP, expDirRapPiP)}) {
+            if (graph == nullptr) {
+                cout << "WARNING: no graph \"" << dir << "/" << expGraphRap << "\" in " << expFileRap->GetName()
+                     << ", rapidity ratio without experimental data" << endl;
+            }
+        }
     }
     double maxRatio = 0;
     for (int i = hModel->FindBin(YMinRatio); i <= hModel->FindBin(YMaxRatio); ++i) {
@@ -567,6 +573,7 @@ vector<TVirtualPad *> make_ratio_rap_figure(TH1D *H1D_rap[_N_IDS_][_N_HISTOGRAMS
                 maxRatio = TMath::Max(maxRatio, ratio + error);
             }
         }
+        cout << "pi-/pi+ vs rapidity: " << gExp->GetN() << " experimental points from " << expFileRap->GetName() << endl;
     }
 
     TH2F *hPrimer = new TH2F(Form("%s_rap_%s", hRatioPrimer->GetName(), txtid.Data()), "", 100, YMinRatio, YMaxRatio,
@@ -908,7 +915,8 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
         TString strParam = Form("#splitline{%s %.1f, %s %.4f,}{%s %.1f}","T = ",Temp,"H = ",Hubb,"#delta = ",delt);
         TFile *expFileRap = gSystem->AccessPathName(expFileRapName) ? nullptr : TFile::Open(expFileRapName);
         if (expFileRap == nullptr) {
-            cout << "WARNING: " << expFileRapName << " not found, rapidity ratio without experimental data" << endl;
+            cout << "WARNING: " << expFileRapName << " not found in " << gSystem->WorkingDirectory()
+                 << ", rapidity ratio without experimental data" << endl;
         }
         TH1D *hModelRatio = nullptr;
         TGraphErrors *gExpRatio = nullptr;
