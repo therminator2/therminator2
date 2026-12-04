@@ -53,9 +53,7 @@
 
 #define  _N_HISTOGRAMS_ 12
 #define  _N_IDS_ 4
-#define  _N_RAP_ 6
-#define  _N_RAP_EXP_ 5
-#define  _N_RAP_PT_ 2
+#define  _N_RAP_ 5
 
 static const Int_t ids[_N_IDS_] = { -211, 211, 2212, 3122 };
 static const TString partNames[] = { "#pi^{#minus}",  "#pi^{#plus}",  "p", "#Lambda" };
@@ -63,21 +61,26 @@ static const Int_t   XBins  = 40;
 static const Float_t XMin   = 0.0;
 static const Float_t XMax   = 1000;
 
-static const TString graphName[_N_RAP_] = {"Graph_from_exp_1","Graph_from_exp_15_25","Graph_from_exp_35_45","Graph_from_exp_m25_m15","Graph_from_exp_m45_m35","dummy"};
-static const TString graphNamePt[2*_N_RAP_PT_] = {"Graph_pt_from_exp_1_pidm211","Graph_pt_from_exp_65_75_pidm211","Graph_pt_from_exp_1_pid211","Graph_pt_from_exp_65_75_pid211"};
-static const TString rapRange[_N_RAP_] = {"m00","12","34","m21","m43","67"};
+// Rapidity ranges of the m_T and p_T spectra (y in the centre-of-mass frame)
+static const TString graphName[_N_RAP_] = {"Graph_from_exp_1","Graph_from_exp_15_25","Graph_from_exp_35_45","Graph_from_exp_m25_m15","Graph_from_exp_m45_m35"};
+static const TString rapRange[_N_RAP_] = {"m00","12","34","m21","m43"};
 static const TString rapName[_N_RAP_] = {"-0.05 < y < 0.05","0.15 < y < 0.25","0.35 < y < 0.45","-0.25 < y < -0.15","-0.45 < y < -0.35"};
-static const TString rapRangePt[_N_RAP_PT_] = {"m00","67"};
-static const TString rapNamePt[_N_RAP_PT_] = {"-0.05 < y < 0.05","0.65 < y < 0.75"};
+
+// Experimental p_T spectra of pi- and pi+ (HADES analysis files, read from the current directory): histograms
+// Pt_Corr_pim_y<N>_mult3 (also in the pi+ file), centrality 0-10% (mult3), in bins of 0.1 in laboratory rapidity
+// starting at 0.09, i.e. bin N is y_cm = y_lab - 0.74 in [0.1 N - 0.65, 0.1 N - 0.55]; not scaled
+static const TString expFilePtName[2] = {"pim_Standard_20PrecMinEff_25MeVBins_test.root", "pip_Standard_20PrecMinEff_25MeVBin_news.root"};
+static const Int_t expRapBinPt[_N_RAP_] = {6, 8, 10, 4, 2};
+TString graphNamePt(int j) { return Form("Pt_Corr_pim_y%d_mult3", expRapBinPt[j]); }
 static const string colorHex[_N_HISTOGRAMS_] = {gROOT->GetColor(15)->AsHexString(),"#ff6666","#0099cc","#ffcc00","#6666ff","#669966","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff"};
 
 static const int rapBins = 80;
 static const double rapMin = -4;
 static const double rapMax = 4;
 
-static const Int_t   PtBins  = 17;
-static const Float_t PtMin   = 12.5;
-static const Float_t PtMax   = 862;
+static const Int_t   PtBins  = 40;
+static const Float_t PtMin   = 0.0;
+static const Float_t PtMax   = 1000;
 
 static const Int_t LINE_WIDTH = 3;
 
@@ -234,20 +237,25 @@ int getRapBin(double y)
         return 3;
     else if(y < -0.35 && y > -0.45)
         return 4;
-    else if(y < 0.75 && y > 0.65)
-        return 5;
     else
         return -1;
 }
 
-int getRapBinPt(double y)
+// Experimental spectrum as TH1D (the HADES analysis files have TH1F), nullptr if not found
+TH1D *readExpSpectrum(TFile *file, TString name)
 {
-    if(y < 0.05 && y > -0.05)
-        return 0;
-    else if(y < 0.75 && y > 0.65)
-        return 1;
-    else
-        return -1;
+    TH1 *h = (file != nullptr && !file->IsZombie()) ? (TH1*) file->Get(name) : nullptr;
+    if (h == nullptr) {
+        cout << "WARNING: no histogram " << name << (file != nullptr ? TString(" in ") + file->GetName() : TString()) << endl;
+        return nullptr;
+    }
+    TH1D *hD = new TH1D(Form("%s_%s", h->GetName(), TString(gSystem->BaseName(file->GetName())).ReplaceAll(".root", "").Data()),
+            h->GetTitle(), h->GetNbinsX(), h->GetXaxis()->GetXmin(), h->GetXaxis()->GetXmax());
+    for (int i = 0; i <= h->GetNbinsX() + 1; ++i) {
+        hD->SetBinContent(i, h->GetBinContent(i));
+        hD->SetBinError(i, h->GetBinError(i));
+    }
+    return hD;
 }
 
 
@@ -257,7 +265,8 @@ struct ToReturn {
     std::vector<TVirtualPad *> canvases;
 };
 
-ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_], TH2F *hRatioPrimer, TString xtitle, TString ytitle, TString rapRange, TString rapName, TString subdir, TFile *expFile, TString graphName, TString strParam, TString aOutDir) {
+// The experimental spectrum is hExpIn if given, otherwise graphName from expFile
+ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_], TH2F *hRatioPrimer, TString xtitle, TString ytitle, TString rapRange, TString rapName, TString subdir, TFile *expFile, TString graphName, TString strParam, TString aOutDir, TH1D *hExpIn = nullptr) {
     bool isPt = TString(H1D[0][0][0]->GetName()).Contains("_pt");
 
     TString txtid = idToTxt(id);
@@ -306,14 +315,14 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
     for (int i = 1; i <= maxHist(ids[id]); ++i)
         H1D[id][i][j]->Draw("c hist SAME");
 
-    TH1D *hExp;
+    TH1D *hExp = hExpIn;
 
-    if (expFile != nullptr) {
+    if (hExp == nullptr && expFile != nullptr) {
         hExp = (TH1D*) expFile->Get(graphName);
-        if (hExp != nullptr) {
-            hExp->SetMarkerStyle(8);
-            hExp->Draw("p same");
-        }
+    }
+    if (hExp != nullptr) {
+        hExp->SetMarkerStyle(8);
+        hExp->Draw("p same");
     }
     LegendPart ->Draw();
     TPaveText *partLabel = setOPT_text2(partNames[id].Data(),0.8,0.4761821,0.9,0.656007,kBlack,0.1);
@@ -723,15 +732,11 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
                 if (m == 0) {
                     H1D[id][0][i] = new TH1D(Form("H0_%s_pid%s_%s",param.ToString().Data(),txtid.Data(),rapRange[i].Data()), titles(ids[id],0), XBins, XMin, XMax);
                     H1D[id][0][i]->Sumw2();
-                    if (i < _N_RAP_PT_) {
-                        H1D_pt[id][0][i] = new TH1D(Form("H0_pt_%s_pid%s_%s",param.ToString().Data(),txtid.Data(),rapRangePt[i].Data()), titles(ids[id],0), 17, 12.5, 862.5);
-                        H1D_pt[id][0][i]->Sumw2();
-                    }
+                    H1D_pt[id][0][i] = new TH1D(Form("H0_pt_%s_pid%s_%s",param.ToString().Data(),txtid.Data(),rapRange[i].Data()), titles(ids[id],0), PtBins, PtMin, PtMax);
+                    H1D_pt[id][0][i]->Sumw2();
                 } else {
                     H1D[id][m][i] = (TH1D*)  H1D[id][0][i]->Clone(Form("H%i_%s_pid%s_%s",m,param.ToString().Data(),txtid.Data(),rapRange[i].Data()));
-                    if (i < _N_RAP_PT_) {
-                        H1D_pt[id][m][i] = (TH1D*)  H1D_pt[id][0][i]->Clone(Form("H%i_pt_%s_pid%s_%s",m,param.ToString().Data(),txtid.Data(),rapRangePt[i].Data()));
-                    }
+                    H1D_pt[id][m][i] = (TH1D*)  H1D_pt[id][0][i]->Clone(Form("H%i_pt_%s_pid%s_%s",m,param.ToString().Data(),txtid.Data(),rapRange[i].Data()));
                 }
                 H1D[id][m][i]->SetTitle(titles(ids[id],m));
                 setTH1(H1D[id][m][i],xtitle,ytitle,m+1);
@@ -740,15 +745,13 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
                 H1D[id][m][i]->SetMarkerColor(TColor::GetColor(colorHex[m].c_str()));
                 H1D[id][m][i]->SetMarkerStyle(1);
                 H1D[id][m][i]->SetLineWidth(LINE_WIDTH);
-                if (i < _N_RAP_PT_) {
-                    H1D_pt[id][m][i]->SetTitle(titles(ids[id],m));
-                    setTH1(H1D_pt[id][m][i],xtitle_pt,ytitle_pt,m+1);
-                    H1D_pt[id][m][i]->GetXaxis()->SetNdivisions(507);
-                    H1D_pt[id][m][i]->SetLineColor(TColor::GetColor(colorHex[m].c_str()));
-                    H1D_pt[id][m][i]->SetMarkerColor(TColor::GetColor(colorHex[m].c_str()));
-                    H1D_pt[id][m][i]->SetMarkerStyle(1);
-                    H1D_pt[id][m][i]->SetLineWidth(LINE_WIDTH);
-                }
+                H1D_pt[id][m][i]->SetTitle(titles(ids[id],m));
+                setTH1(H1D_pt[id][m][i],xtitle_pt,ytitle_pt,m+1);
+                H1D_pt[id][m][i]->GetXaxis()->SetNdivisions(507);
+                H1D_pt[id][m][i]->SetLineColor(TColor::GetColor(colorHex[m].c_str()));
+                H1D_pt[id][m][i]->SetMarkerColor(TColor::GetColor(colorHex[m].c_str()));
+                H1D_pt[id][m][i]->SetMarkerStyle(1);
+                H1D_pt[id][m][i]->SetLineWidth(LINE_WIDTH);
             }
         }
     }
@@ -780,19 +783,11 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
         if(rapElement != -1) //rapidity range has to be equal to y bin width
         {
             H1D[index][0][rapElement]->Fill(Mt-M0, deno);
-            const int fdindx = fatherIndex(Particle.pid, fatherpid);
-
-            if (fdindx > 0) {
-                H1D[index][fdindx][rapElement]->Fill(Mt-M0, deno);
-            }
-        }
-        rapElement = getRapBinPt(Rap);
-        if(rapElement != -1) //rapidity range has to be equal to y bin width
-        {
             H1D_pt[index][0][rapElement]->Fill(Pt);
             const int fdindx = fatherIndex(Particle.pid, fatherpid);
 
             if (fdindx > 0) {
+                H1D[index][fdindx][rapElement]->Fill(Mt-M0, deno);
                 H1D_pt[index][fdindx][rapElement]->Fill(Pt);
             }
         }
@@ -814,7 +809,15 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
     TFile *expFilePiP = new TFile("pionsPos2.root");
     TFile *expFileP   = new TFile("protons3.root");
 
-    TFile *inFileExpPt = new TFile("AuAu_exp_Fig3.root","read");                                                                                           
+    TFile *expFilePt[2] = {nullptr, nullptr}; // pi-, pi+
+    for (int k = 0; k < 2; ++k) {
+        if (gSystem->AccessPathName(expFilePtName[k])) {
+            cout << "WARNING: " << expFilePtName[k] << " not found in " << gSystem->WorkingDirectory()
+                 << ", p_T spectra without experimental data" << endl;
+        } else {
+            expFilePt[k] = TFile::Open(expFilePtName[k]);
+        }
+    }
     TH2F *hRatioPrimer = nullptr;
     TH2F *hRatioPrimerPt = nullptr;
 
@@ -835,14 +838,10 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
             for(Int_t i=0; i<_N_HISTOGRAMS_; i++) {
                 if(id == 2) { //if it's a proton
                     H1D[id][i][j]->Scale(1.0 / (Events * rapdX * dX * scaleFactor));   //stary czynnik dla protonów to 1.61        nowy czynnik to (stara krotność/nowa krotność) 1.23
-                    if (j < _N_RAP_PT_) {
-                        H1D_pt[id][i][j]->Scale(1.0 / (Events * rapdX * dPt * scaleFactor));   //stary czynnik dla protonów to 1.61        nowy czynnik to (stara krotność/nowa krotność) 1.23
-                    }
+                    H1D_pt[id][i][j]->Scale(1.0 / (Events * rapdX * dPt * scaleFactor));   //stary czynnik dla protonów to 1.61        nowy czynnik to (stara krotność/nowa krotność) 1.23
                 } else {
                     H1D[id][i][j]->Scale(1.0 / (Events * rapdX * dX ));
-                    if (j < _N_RAP_PT_) {
-                        H1D_pt[id][i][j]->Scale(1.0 / (Events * rapdX * dPt ));
-                    }
+                    H1D_pt[id][i][j]->Scale(1.0 / (Events * rapdX * dPt ));
                 }
             }
             // rapdX : szerokosc binu w Y
@@ -881,19 +880,23 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
             }
             result.legendPart ->Write();
 
-            if(id < 3 && j < _N_RAP_EXP_) {
+            if(id < 3 && result.hExp != nullptr) {
                 result.hExp->Write(Form("%s_pid%s", result.hExp->GetName(), txtid.Data()));
             }
             subfigures.first[id][j] = result.canvases;            
 
-            if (j < _N_RAP_PT_ && id < 2) {
-                result = make_figure(id, j, H1D_pt, hRatioPrimerPt, xtitle_pt, ytitle_pt, rapRangePt[j], rapNamePt[j], param.ToString(), inFileExpPt, graphNamePt[j+2*id], 
-                        strParam, aOutDir);
+            if (id < 2) { // p_T spectra of pions
+                TH1D *hExpPt = readExpSpectrum(expFilePt[id], graphNamePt(j));
+                result = make_figure(id, j, H1D_pt, hRatioPrimerPt, xtitle_pt, ytitle_pt, rapRange[j], rapName[j], param.ToString(), nullptr, "",
+                        strParam, aOutDir, hExpPt);
+                out->cd();
                 for (int i = 0; i <= maxHist(ids[id]); ++i) {
                    // H1D_pt[id][i][j]->Write(Form("H0_pt_pid%s_%s",txtid.Data(),rapRange[j].Data()));
                     H1D_pt[id][i][j]->Write();
                 }
-                result.hExp->Write();
+                if (result.hExp != nullptr) {
+                    result.hExp->Write(Form("Graph_pt_from_exp_%s_pid%s", rapRange[j].Data(), txtid.Data()));
+                }
                 subfigures.second[id][j] = result.canvases;
             }
         }
@@ -942,9 +945,7 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
             delete H1D_rap[id][i];
             for (int j = 0; j < _N_RAP_; ++j) {
                 delete H1D[id][i][j];
-                if (j < _N_RAP_PT_) {
-                    delete H1D_pt[id][i][j];
-                }
+                delete H1D_pt[id][i][j];
             }
         }
     }
