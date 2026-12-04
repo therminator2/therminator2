@@ -4,16 +4,19 @@
 The jobs of one submission write to <outputdir>/H<H>_E<E>_D<D>_file<N>/ (one directory per job, N = 1 ... NoFiles)
 and their SLURM logs to <outputdir>/out/slurm-<job>_<task>.out. For every parameter set H<H>_E<E>_D<D> found in
 <outputdir>, this script
-  - merges <set>_file*/sr/event*.root into <outputdir>/<set>/events.root with hadd,
+  - merges <set>_file*/sr/event???.root into <outputdir>/<set>/events.root and <set>_file*/sr/unigen???.root
+    into <outputdir>/<set>/unigen.root with hadd (EventFileType root and unigen in events.ini; with both, a job
+    writes both kinds of files),
   - merges <set>_file*/controlHists.root (histograms of the Coulomb afterburner) into <outputdir>/<set>/controlHists.root,
   - copies the other files of <set>_file<ref>/sr (events.ini, SR.ini, fmultiplicity_*.txt) to <outputdir>/<set>/,
     for reference; <ref> is the highest number of the newly merged jobs unless given with --reference,
   - copies the SLURM log of that job (the one that prints "par3 = .../<set>_file<ref>") to <outputdir>/<set>/,
   - removes the directories <set>_file* whose files were merged.
-Directories of jobs without event files (failed or still running) are kept and listed at the end.
+Directories of jobs without output files (failed or still running) are kept and listed at the end.
 
-Adding jobs later: if <set>/events.root exists, the new jobs are merged into it (not replacing it). The merged jobs
-are recorded in <set>/merged_jobs.txt (seed, directory, size and time of the event files), so that
+Adding jobs later: if <set>/events.root or <set>/unigen.root exists, the new jobs are merged into it (not replacing
+it). The merged jobs are recorded in <set>/merged_jobs.txt (seed, directory, size and time of the output files), so
+that
   - jobs already merged (e.g. kept with --keep) are not merged twice; without --keep they are now removed,
   - jobs with a seed that has already been merged (from a resubmission with the same seeds: submitNoNumpy.py
     starts the seeds from the same prime numbers every time) are not merged, but kept and listed.
@@ -33,7 +36,9 @@ import sys
 from pathlib import Path
 
 JOB_DIR = re.compile(r"^(H[^_]+_E[^_]+_D[^_]+)_file(\d+)$")
-EVENT_FILE = re.compile(r"^event\d{3}\.root$")
+# Output files of a job in sr/ (kind of output: pattern) and the files they are merged into
+OUTPUT_FILES = {"event": re.compile(r"^event\d{3}\.root$"), "unigen": re.compile(r"^unigen\d{3}\.root$")}
+MERGED_FILES = {"event": "events.root", "unigen": "unigen.root"}
 LEDGER = "merged_jobs.txt"
 
 
@@ -74,9 +79,26 @@ def read_seed(job):
     return None
 
 
-def fingerprint(event_files):
-    """Identifies the event files of one job: names, sizes and modification times."""
-    return ",".join(f"{f.name}:{f.stat().st_size}:{f.stat().st_mtime_ns}" for f in event_files)
+def is_output(path):
+    """Whether path is an output file of a job (eventNNN.root, unigenNNN.root)."""
+    return any(pattern.match(path.name) for pattern in OUTPUT_FILES.values())
+
+
+def output_files(job):
+    """The output files of the job, by kind of output; kinds without files are left out."""
+    files = {}
+    if (job / "sr").is_dir():
+        for f in sorted((job / "sr").iterdir()):
+            for kind, pattern in OUTPUT_FILES.items():
+                if pattern.match(f.name) and f.is_file():
+                    files.setdefault(kind, []).append(f)
+    return files
+
+
+def fingerprint(outputs):
+    """Identifies the output files of one job: names, sizes and modification times."""
+    return ",".join(f"{f.name}:{f.stat().st_size}:{f.stat().st_mtime_ns}"
+                    for f in sorted((f for files in outputs.values() for f in files), key=lambda f: f.name))
 
 
 def read_ledger(path):
@@ -122,43 +144,53 @@ def main():
         jobs = sets[name]
         print(f"\n{name}: {len(jobs)} job directories")
         target_dir = outputdir / name
-        merged_events = target_dir / "events.root"
         merged_hists = target_dir / "controlHists.root"
         ledger = target_dir / LEDGER
         merged_seeds, merged_fingerprints = read_ledger(ledger)
-        if merged_events.is_file() and not ledger.is_file():
-            print(f"  WARNING: {merged_events} exists without {LEDGER}: cannot check whether jobs are merged twice")
+        for merged in MERGED_FILES.values():
+            if (target_dir / merged).is_file() and not ledger.is_file():
+                print(f"  WARNING: {target_dir / merged} exists without {LEDGER}: "
+                      f"cannot check whether jobs are merged twice")
 
         # Sort the jobs: new ones are merged, the ones already merged are only removed,
-        # the ones without event files or with a seed already merged are kept
+        # the ones without output files or with a seed already merged are kept
         new_jobs, done_jobs = {}, []
         for number in sorted(jobs):
             job = jobs[number]
-            events = sorted(f for f in (job / "sr").glob("event*.root") if EVENT_FILE.match(f.name))
-            if not events:
+            outputs = output_files(job)
+            if not outputs:
                 incomplete.append(job)
                 continue
-            seed, stamp = read_seed(job), fingerprint(events)
+            seed, stamp = read_seed(job), fingerprint(outputs)
             if stamp in merged_fingerprints:
                 done_jobs.append(number)
             elif seed is not None and (seed in merged_seeds or seed in (s for s, _, _ in new_jobs.values())):
                 repeated_seeds.append((job, seed))
             else:
-                new_jobs[number] = (seed, stamp, events)
+                new_jobs[number] = (seed, stamp, outputs)
         print(f"  {len(new_jobs)} new jobs to merge, {len(done_jobs)} merged before, "
-              f"{len(jobs) - len(new_jobs) - len(done_jobs)} kept (no event files or seed merged before)")
+              f"{len(jobs) - len(new_jobs) - len(done_jobs)} kept (no output files or seed merged before)")
+        for kind in OUTPUT_FILES:
+            with_kind = sum(1 for _, _, outputs in new_jobs.values() if kind in outputs)
+            if 0 < with_kind < len(new_jobs):
+                print(f"  WARNING: only {with_kind} of the {len(new_jobs)} new jobs have {kind}???.root files")
 
         if new_jobs:
             if not args.dry_run:
                 target_dir.mkdir(exist_ok=True)
-            event_files = [f for _, _, events in new_jobs.values() for f in events]
+            ok = True
+            for kind, merged_name in MERGED_FILES.items():
+                files = [f for _, _, outputs in new_jobs.values() for f in outputs.get(kind, [])]
+                if not files:
+                    continue
+                merged = target_dir / merged_name
+                if merged.is_file():
+                    print(f"    adding to the existing {merged.relative_to(outputdir)}")
+                    files.insert(0, merged)
+                ok = ok and run_hadd(merged, files, args.dry_run)
             hist_files = [jobs[n] / "controlHists.root" for n in new_jobs if (jobs[n] / "controlHists.root").is_file()]
-            if merged_events.is_file():
-                print(f"    adding to the existing {merged_events.relative_to(outputdir)}")
-                event_files.insert(0, merged_events)
             if hist_files and merged_hists.is_file():
                 hist_files.insert(0, merged_hists)
-            ok = run_hadd(merged_events, event_files, args.dry_run)
             if ok and hist_files:
                 ok = run_hadd(merged_hists, hist_files, args.dry_run)
             if not ok:
@@ -170,17 +202,17 @@ def main():
                 now = datetime.datetime.now().isoformat(timespec="seconds")
                 with ledger.open("a") as f:
                     if ledger.stat().st_size == 0:
-                        f.write("# seed\tjob directory\tevent files (name:size:mtime_ns)\tmerged\n")
+                        f.write("# seed\tjob directory\toutput files (name:size:mtime_ns)\tmerged\n")
                     for number, (seed, stamp, _) in new_jobs.items():
                         f.write(f"{seed if seed is not None else '-'}\t{jobs[number].name}\t{stamp}\t{now}\n")
 
-            # Reference files: sr of one job (without its event files, which are in events.root) and its log
+            # Reference files: sr of one job (without its output files, which are merged) and its log
             reference = args.reference if args.reference is not None else max(new_jobs)
             if reference not in jobs:
                 print(f"  WARNING: no job directory {name}_file{reference}, no reference files copied")
             else:
                 for f in sorted((jobs[reference] / "sr").iterdir()):
-                    if f.is_file() and not EVENT_FILE.match(f.name):
+                    if f.is_file() and not is_output(f):
                         print(f"    copy {f.relative_to(outputdir)}")
                         if not args.dry_run:
                             shutil.copy2(f, target_dir / f.name)
