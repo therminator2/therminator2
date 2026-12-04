@@ -138,13 +138,13 @@ void testDistmt()
     vector<StructParams> params{
         StructParams{ "H100", "E0", "D2", 0.0100, 0.0, 0.2},//
         StructParams{ "H150", "E0", "D2", 0.0150, 0.0, 0.2},//
-        StructParams{ "H200", "E0", "D2", 0.0300, 0.0, 0.2},//
+        StructParams{ "H200", "E0", "D2", 0.0200, 0.0, 0.2},//
         StructParams{ "H100", "E0", "D4", 0.0100, 0.0, 0.4},//
         StructParams{ "H150", "E0", "D4", 0.0150, 0.0, 0.4},//
-        StructParams{ "H200", "E0", "D4", 0.0300, 0.0, 0.4},//
+        StructParams{ "H200", "E0", "D4", 0.0200, 0.0, 0.4},//
         StructParams{ "H100", "E0", "D6", 0.0100, 0.0, 0.6},//
         StructParams{ "H150", "E0", "D6", 0.0150, 0.0, 0.6},//
-        StructParams{ "H200", "E0", "D6", 0.0300, 0.0, 0.6},//
+        StructParams{ "H200", "E0", "D6", 0.0200, 0.0, 0.6},//
     };
 
     Int_t aEventDirs = dirs;
@@ -154,8 +154,8 @@ void testDistmt()
 
     for (auto param : params) {
         double Hubb = param.hubble;
-        double delt = param.epsilon;
-        double epsi = param.delta;
+        double epsi = param.epsilon;
+        double delt = param.delta;
 
         cout << endl << "H = " << Hubb << "\t eps = " << epsi <<  "\t delta = " << delt << endl;
 
