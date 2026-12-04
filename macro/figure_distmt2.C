@@ -390,7 +390,7 @@ static const Float_t XMaxRatio = 600;
 
 // Particle (or ratio) in the names of the figures
 TString subfigureTxt(int id) {
-    return id == kPionRatio ? TString("m211over211") : idToTxt(id);
+    return id >= kPionRatio ? TString("m211over211") : idToTxt(id); // kPionRatio and kPionRatioRap
 }
 
 // Figure of the ratio pi-/pi+ of the m_T spectra, in the same layout as the spectra of make_figure: upper panel the ratio
@@ -508,6 +508,120 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
     }
 
     return ToReturn{ hExp, LegendPart, canvases };
+}
+
+// Index of the pi-/pi+ ratio of the rapidity distributions in Subfigures (one figure, irap = 0)
+static const Int_t kPionRatioRap = _N_IDS_ + 1;
+// Rapidity distributions of pi- and pi+ (HADES, Au+Au 1.23A GeV, EPJA 56 (2020) 259, Fig. 6, from HEPData, read from
+// the current directory like the other experimental files); the model is compared with the 0-10% centrality class
+static const TString expFileRapName = "HEPData-ins1796710-v1-root.root";
+static const TString expDirRapPiM = "Figure 6a (negative pions)";
+static const TString expDirRapPiP = "Figure 6b (positive pions)";
+static const TString expGraphRap = "Graph1D_y1"; // 0-10%
+static const TString expCentralityRap = "0#minus10%";
+static const Double_t YMinRatio = -0.8;
+static const Double_t YMaxRatio = 0.9;
+
+// Figure of the ratio pi-/pi+ of the rapidity distributions, in the same layout as make_ratio_figure; the model ratio
+// is returned in hModel, the experimental one in gExp (nullptr if the experimental file is not found)
+vector<TVirtualPad *> make_ratio_rap_figure(TH1D *H1D_rap[_N_IDS_][_N_HISTOGRAMS_], TH2F *hRatioPrimer, TString subdir,
+        TFile *expFileRap, TString strParam, TH1D *&hModel, TGraphErrors *&gExp) {
+    const TString txtid = subfigureTxt(kPionRatio);
+    const Int_t iPiM = indexOf(_N_IDS_, ids, -211);
+    const Int_t iPiP = indexOf(_N_IDS_, ids, 211);
+    const TString xtitle = "#it{y}_{cm}";
+
+    // Model: total pi- over total pi+
+    hModel = (TH1D*) H1D_rap[iPiM][0]->Clone(Form("H0_%s_rap_pid%s", subdir.Data(), txtid.Data()));
+    hModel->Divide(H1D_rap[iPiP][0]);
+    hModel->GetXaxis()->SetRangeUser(YMinRatio, YMaxRatio);
+
+    // Experiment: the graphs have the points at the centres of the rapidity bins, without x errors
+    gExp = nullptr;
+    TGraphAsymmErrors *gExpPiM = nullptr, *gExpPiP = nullptr;
+    if (expFileRap != nullptr && !expFileRap->IsZombie()) {
+        gExpPiM = (TGraphAsymmErrors*) expFileRap->Get(expDirRapPiM + "/" + expGraphRap);
+        gExpPiP = (TGraphAsymmErrors*) expFileRap->Get(expDirRapPiP + "/" + expGraphRap);
+    }
+    double maxRatio = 0;
+    for (int i = hModel->FindBin(YMinRatio); i <= hModel->FindBin(YMaxRatio); ++i) {
+        maxRatio = TMath::Max(maxRatio, hModel->GetBinContent(i));
+    }
+    if (gExpPiM != nullptr && gExpPiP != nullptr) {
+        gExp = new TGraphErrors();
+        gExp->SetName(Form("Graph_rap_from_exp_%s_pid%s", subdir.Data(), txtid.Data()));
+        for (int i = 0; i < gExpPiM->GetN(); ++i) {
+            double y = gExpPiM->GetX()[i];
+            double yPiM = gExpPiM->GetY()[i];
+            double yPiP = gExpPiP->Eval(y);
+            if (TMath::Abs(gExpPiP->GetX()[i] - y) < 1e-6) {
+                yPiP = gExpPiP->GetY()[i];
+            }
+            if (yPiM > 0 && yPiP > 0) {
+                double ratio = yPiM / yPiP;
+                double error = ratio * TMath::Sqrt(TMath::Power(gExpPiM->GetErrorY(i) / yPiM, 2) +
+                                                   TMath::Power(gExpPiP->GetErrorY(i) / yPiP, 2));
+                int n = gExp->GetN();
+                gExp->SetPoint(n, y, ratio);
+                gExp->SetPointError(n, 0, error);
+                maxRatio = TMath::Max(maxRatio, ratio + error);
+            }
+        }
+    }
+
+    TH2F *hPrimer = new TH2F(Form("%s_rap_%s", hRatioPrimer->GetName(), txtid.Data()), "", 100, YMinRatio, YMaxRatio,
+            hRatioPrimer->GetNbinsY(), hRatioPrimer->GetYaxis()->GetXmin(), hRatioPrimer->GetYaxis()->GetXmax());
+    vector<TVirtualPad *> canvases = decorate_twopanels(hModel, hPrimer, "hist c", xtitle, pionRatioName, "Exp / Model ratio", false, 1, 0, 1001, hModel->GetMaximum(), hModel->GetMinimum(), 0.1);
+    hModel->SetTitle(pionRatioName + " (total)"); // has been erased in the decorate_twopanels function
+    hModel->SetLineWidth(LINE_WIDTH);
+    hModel->SetMaximum(2.0 * maxRatio); // the ratio is flat in y: room above it for the labels
+    hModel->SetMinimum(0);
+    canvases[0]->SetName(Form("canvas_%s_rap_%s",txtid.Data(),subdir.Data()));
+    canvases[1]->SetName(Form("canvas_%s_rap_%s_pad_up",txtid.Data(),subdir.Data()));
+    canvases[2]->SetName(Form("canvas_%s_rap_%s_pad_down",txtid.Data(),subdir.Data()));
+    hPrimer->GetYaxis()->SetNdivisions(505);
+    canvases[1]->cd();
+    // Histogram legend: one line, below the centrality class, as in make_ratio_figure
+    TLegend* LegendPart    = new TLegend(0.65,0.76,0.9,0.84, "",    "brNDC");
+    LegendPart->SetBorderSize(0);
+    LegendPart->SetFillColor(0);
+    LegendPart->SetFillStyle(1001);
+    LegendPart->SetTextSize(0.025);
+    LegendPart->SetName("LegendPart");
+    LegendPart->AddEntry(hModel, hModel->GetTitle(), "l");
+
+    if (gExp != nullptr) {
+        gExp->SetMarkerStyle(8);
+        gExp->Draw("p same");
+    }
+    LegendPart ->Draw();
+    TPaveText *partLabel = setOPT_text2(pionRatioName.Data(),0.7,0.4761821,0.9,0.656007,kBlack,0.1);
+    TPaveText *pt = setOPT_text2(expCentralityRap.Data(),0.7,0.85,0.9,0.95,9,0.039);
+    TPaveText *paraText = setOPT_text2(strParam,0.6,0.6,0.7,0.7,kBlack,0.035);
+
+    if (gExp != nullptr)
+    {
+        TLine *lLimit = new TLine(YMinRatio,1,YMaxRatio,1);
+        lLimit->SetLineStyle(9);
+        lLimit->SetLineColor(2);
+
+        // Double ratio (pi-/pi+)_exp / (pi-/pi+)_model at the experimental points
+        TGraph *gRatio = new TGraph();
+        gRatio->SetName(Form("gRatio_rap_%s_%s",subdir.Data(),txtid.Data()));
+        gRatio->SetMarkerStyle(20);
+        gRatio->SetMarkerColor(9);
+        for (int i = 0; i < gExp->GetN(); ++i) {
+            double yModel = hModel->Interpolate(gExp->GetX()[i]);
+            if (yModel > 0)
+                gRatio->SetPoint(gRatio->GetN(), gExp->GetX()[i], gExp->GetY()[i] / yModel);
+        }
+
+        canvases[2]->cd();
+        gRatio->Draw("p same");
+        lLimit->Draw("same");
+    }
+
+    return canvases;
 }
 
 using Subfigures = std::map<int, std::map<int, std::vector<TVirtualPad *>>>; // id -> y -> canvases
@@ -787,6 +901,25 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
             result.hExp->Write();
         }
         subfigures.first[kPionRatio][j] = result.canvases;
+    }
+
+    // Ratio pi-/pi+ of the rapidity distributions (only the ratio, no figures of the distributions themselves)
+    {
+        TString strParam = Form("#splitline{%s %.1f, %s %.4f,}{%s %.1f}","T = ",Temp,"H = ",Hubb,"#delta = ",delt);
+        TFile *expFileRap = gSystem->AccessPathName(expFileRapName) ? nullptr : TFile::Open(expFileRapName);
+        if (expFileRap == nullptr) {
+            cout << "WARNING: " << expFileRapName << " not found, rapidity ratio without experimental data" << endl;
+        }
+        TH1D *hModelRatio = nullptr;
+        TGraphErrors *gExpRatio = nullptr;
+        vector<TVirtualPad *> canvases = make_ratio_rap_figure(H1D_rap, hRatioPrimer, param.ToString(), expFileRap,
+                strParam, hModelRatio, gExpRatio);
+        out->cd();
+        hModelRatio->Write();
+        if (gExpRatio != nullptr) {
+            gExpRatio->Write();
+        }
+        subfigures.first[kPionRatioRap][0] = canvases;
     }
     //deleteing all objects to use less memory
 /*

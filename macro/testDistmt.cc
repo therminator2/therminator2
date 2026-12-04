@@ -41,6 +41,10 @@ void createPlots(AllSubfigures allSubfigures, TString outName) {
                 }
                 TString txtid = subfigureTxt(id); // particle, or m211over211 for the pi-/pi+ ratio
                 TString strRap = Index > 0 ? rapRangePt[irap] : rapRange[irap];
+                if (id == kPionRatioRap) { // pi-/pi+ as a function of rapidity, one figure per H
+                    c->SaveAs(outName+"/pid"+txtid+"_y_"+H+".png");
+                    continue;
+                }
                 c->SaveAs(outName+"/pid"+txtid+strVar+strRap+"_"+H+".png");
             }
         }
