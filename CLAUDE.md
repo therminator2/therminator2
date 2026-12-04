@@ -60,10 +60,28 @@ updated when Coulomb defaults there change.
    directories. Re-running after adding jobs merges only the new ones.
 3. `macro/testDistmt.cc` (run from `macro/`: `root -l -b -q testDistmt.cc`, the experimental data files are read from
    the current directory): m_T / p_T spectra figures and π⁻/π⁺ ratios, one figure per H and rapidity, one panel per δ.
-   Reads `<set>/events.root` if merged, otherwise the job directories.
+   Reads `<set>/events.root` if merged, otherwise the job directories. Writes only PNGs and `hists2.root` under
+   `outName`; input files are opened read-only.
 
 The macros include GSI-only helpers (`/u/harabasz/HistogramTemplate/*.C`, `/u/harabasz/utils/root_utils.h`, HADES
-`hphysicsconstants.h`). To test them elsewhere, run a copy with minimal stand-ins for those functions.
+`hphysicsconstants.h`). To test them elsewhere, run a copy with minimal stand-ins for those functions. The real
+`decorate_twopanels` transfers the x range between the histogram and the lower-panel primer **in bin numbers**: a
+primer must have the binning of the histogram it is drawn with, otherwise the range comes out wrong (the stand-ins
+don't reproduce this).
+
+### Experimental data for testDistmt.cc
+
+Not in git: copy them to `macro/` (also at GSI); a missing file gives a warning and figures without data.
+- m_T spectra: `pionsNeg2.root`, `pionsPos2.root`, `protons3.root` (5 rapidity ranges, 0–10%, unscaled).
+- p_T spectra: HADES analysis files `pim_Standard_20PrecMinEff_25MeVBins_test.root`,
+  `pip_Standard_20PrecMinEff_25MeVBin_news.root`. Histograms are named `…_pim_…` in both. Bin `yN` is lab rapidity
+  0.09+0.1N … 0.19+0.1N (y_cm = y_lab − 0.74, so `y6` is mid-rapidity); `mult3` = 0–10%, `mult0` = 30–40% (checked
+  against HEPData dN/dy). `Mt_Corr_pim_yN_mult3` in the π⁻ file is scaled by 10ᴺ for display (π⁺ and all `Pt_*`
+  are not); bins y14–y17 carry an extra factor ~10⁷ in all histograms. `pionsPos2.root` equals the π⁺ file's m_T
+  spectra; `pionsNeg2.root` agrees with the π⁻ file's within ~1%.
+- Rapidity distributions: `HEPData-ins1796710-v1-root.root` (EPJA 56 (2020) 259), Fig. 6 `Graph1D_y1` = 0–10%.
+- `AuAu_exp_Fig3.root` (HEPData Fig. 3) is no longer used: its 0.65 < y < 0.75 spectra are the 30–40% class (the
+  label in the paper is wrong), and its errors were lost (√content).
 
 ## Working with the user
 
