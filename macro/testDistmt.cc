@@ -39,7 +39,7 @@ void createPlots(AllSubfigures allSubfigures, TString outName) {
                     pad_down->SetPad(xlow, ylow, xup, yup);
                     pad_down->Draw();
                 }
-                TString txtid = idToTxt(id);
+                TString txtid = subfigureTxt(id); // particle, or m211over211 for the pi-/pi+ ratio
                 TString strRap = Index > 0 ? rapRangePt[irap] : rapRange[irap];
                 c->SaveAs(outName+"/pid"+txtid+strVar+strRap+"_"+H+".png");
             }

@@ -382,6 +382,125 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
     return ToReturn{ hExp, LegendPart, canvases };
 }
 
+// Index of the pi-/pi+ ratio in Subfigures, after the particles 0 ... _N_IDS_-1
+static const Int_t kPionRatio = _N_IDS_;
+static const TString pionRatioName = "#pi^{#minus}/#pi^{#plus}";
+
+// Particle (or ratio) in the names of the figures
+TString subfigureTxt(int id) {
+    return id == kPionRatio ? TString("m211over211") : idToTxt(id);
+}
+
+// Figure of the ratio pi-/pi+ of the m_T spectra, in the same layout as the spectra of make_figure: upper panel the ratio
+// in the model (total spectra) and in the experiment, lower panel the double ratio Exp / Model; the model ratio is
+// returned in hModel
+ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_], TH2F *hRatioPrimer, TString xtitle,
+        TString rapRange, TString rapName, TString subdir, TFile *expFilePiM, TFile *expFilePiP, TString graphName,
+        TString strParam, TH1D *&hModel) {
+    const TString txtid = subfigureTxt(kPionRatio);
+    const Int_t iPiM = indexOf(_N_IDS_, ids, -211);
+    const Int_t iPiP = indexOf(_N_IDS_, ids, 211);
+
+    // Model: total pi- over total pi+ (the weights 1/m_T^2 and the normalisations cancel)
+    hModel = (TH1D*) H1D[iPiM][0][j]->Clone(Form("H0_%s_pid%s_%s", subdir.Data(), txtid.Data(), rapRange.Data()));
+    hModel->Divide(H1D[iPiP][0][j]);
+
+    // Experiment: in the bins where both spectra are measured
+    TH1D *hExp = nullptr;
+    TH1D *hExpPiM = expFilePiM != nullptr ? (TH1D*) expFilePiM->Get(graphName) : nullptr;
+    TH1D *hExpPiP = expFilePiP != nullptr ? (TH1D*) expFilePiP->Get(graphName) : nullptr;
+    double maxRatio = hModel->GetMaximum();
+    if (hExpPiM != nullptr && hExpPiP != nullptr) {
+        hExp = (TH1D*) hExpPiM->Clone(Form("%s_pid%s", graphName.Data(), txtid.Data()));
+        hExp->Reset();
+        for (int i = 1; i <= hExp->GetNbinsX(); ++i) {
+            double yPiM = hExpPiM->GetBinContent(i);
+            double yPiP = hExpPiP->GetBinContent(i);
+            if (yPiM > 0 && yPiP > 0) {
+                double ratio = yPiM / yPiP;
+                double error = ratio * TMath::Sqrt(TMath::Power(hExpPiM->GetBinError(i) / yPiM, 2) +
+                                                   TMath::Power(hExpPiP->GetBinError(i) / yPiP, 2));
+                hExp->SetBinContent(i, ratio);
+                hExp->SetBinError(i, error);
+                maxRatio = TMath::Max(maxRatio, ratio + error);
+            }
+        }
+    }
+
+    vector<TVirtualPad *> canvases = decorate_twopanels(hModel, hRatioPrimer, "hist c", xtitle, pionRatioName, "Exp / Model ratio", false, 1, 0, 1001, hModel->GetMaximum(), hModel->GetMinimum(), 0.1);
+    hModel->SetTitle(pionRatioName + " (total)"); // has been erased in the decorate_twopanels function
+    hModel->SetLineWidth(LINE_WIDTH);
+    hModel->SetMaximum(1.3 * maxRatio);
+    hModel->SetMinimum(0);
+    canvases[0]->SetName(Form("canvas_%s_%s_%s",txtid.Data(),rapRange.Data(),subdir.Data()));
+    canvases[1]->SetName(Form("canvas_%s_%s_%s_pad_up",txtid.Data(),rapRange.Data(),subdir.Data()));
+    canvases[2]->SetName(Form("canvas_%s_%s_%s_pad_down",txtid.Data(),rapRange.Data(),subdir.Data()));
+    hRatioPrimer->GetYaxis()->SetNdivisions(505);
+    canvases[1]->cd();
+    // Histogram legend
+    TLegend* LegendPart    = new TLegend(0.65,0.68,0.9,0.9, "",    "brNDC");
+    LegendPart->SetBorderSize(0);
+    LegendPart->SetFillColor(0);
+    LegendPart->SetFillStyle(1001);
+    LegendPart->SetTextSize(0.025);
+    LegendPart->SetName("LegendPart");
+    LegendPart->AddEntry(hModel, hModel->GetTitle(), "l");
+
+    if (hExp != nullptr) {
+        hExp->SetMarkerStyle(8);
+        hExp->Draw("p same");
+    }
+    LegendPart ->Draw();
+    TPaveText *partLabel = setOPT_text2(pionRatioName.Data(),0.7,0.4761821,0.9,0.656007,kBlack,0.1);
+    TPaveText *pt = setOPT_text2(rapName.Data(),0.25,0.85,0.45,0.95,9,0.039);
+
+    if (hExp != nullptr)
+    {
+        canvases[1]->cd();
+
+        TPaveText *paraText = setOPT_text2(strParam,0.6,0.6,0.7,0.7,kBlack,0.035);
+
+        int getNBins = hExp->GetNbinsX();
+        TLine *lLimit = new TLine(XMin,1,XMax,1);
+        lLimit->SetLineStyle(9);
+        lLimit->SetLineColor(2);
+        TH1D *hRatio = new TH1D(Form("hRatio_%s_%s_%s",subdir.Data(),txtid.Data(),rapRange.Data())," ;m_{T} - m_{0} [MeV/c^{2}];Exp / Model ratio",
+                getNBins,hExp->GetXaxis()->GetXmin(),hExp->GetXaxis()->GetXmax());
+
+        hRatio->GetXaxis()->SetTitleSize(0.06);
+        hRatio->GetYaxis()->SetTitleSize(0.06);
+        hRatio->GetXaxis()->SetTitleFont(42);
+        hRatio->GetYaxis()->SetTitleFont(42);
+        hRatio->GetYaxis()->SetTitleOffset(0.6);
+        hRatio->GetXaxis()->SetTitleOffset(0.9);
+        hRatio->GetYaxis()->CenterTitle();
+
+        hRatio->GetXaxis()->SetLabelFont(42);
+        hRatio->GetYaxis()->SetLabelFont(42);
+        hRatio->GetXaxis()->SetLabelSize(0.06);
+        hRatio->GetYaxis()->SetLabelSize(0.06);
+
+        hRatio->SetMarkerStyle(20);
+        hRatio->SetMarkerColor(9);
+
+        // Double ratio (pi-/pi+)_exp / (pi-/pi+)_model
+        for(int i = 1; i <= getNBins; i++)
+        {
+            double yExp = hExp->GetBinContent(i);
+            double xExp = hExp->GetBinCenter(i);
+            double yModel = hModel->Interpolate(xExp);
+            if(yExp > 0 && yModel > 0)
+                hRatio->SetBinContent(i,yExp/yModel);
+        }
+
+        canvases[2]->cd();
+        hRatio->Draw("same p");
+        lLimit->Draw("same");
+    }
+
+    return ToReturn{ hExp, LegendPart, canvases };
+}
+
 using Subfigures = std::map<int, std::map<int, std::vector<TVirtualPad *>>>; // id -> y -> canvases
 
 std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEventDirs, TString aOutDir, double Temp, 
@@ -641,9 +760,24 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
                     H1D_pt[id][i][j]->Write();
                 }
                 result.hExp->Write();
-                subfigures.second[id][j] = result.canvases;            
+                subfigures.second[id][j] = result.canvases;
             }
         }
+    }
+
+    // Ratio pi-/pi+ of the m_T spectra, from the scaled spectra above
+    for (int j = 0; j < _N_RAP_; j++)
+    {
+        TString strParam = Form("#splitline{%s %.1f, %s %.4f,}{%s %.1f}","T = ",Temp,"H = ",Hubb,"#delta = ",delt);
+        TH1D *hModelRatio = nullptr;
+        ToReturn result = make_ratio_figure(j, H1D, hRatioPrimer, xtitle, rapRange[j], rapName[j], param.ToString(),
+                expFilePiM, expFilePiP, graphName[j], strParam, hModelRatio);
+        out->cd();
+        hModelRatio->Write();
+        if (result.hExp != nullptr) {
+            result.hExp->Write();
+        }
+        subfigures.first[kPionRatio][j] = result.canvases;
     }
     //deleteing all objects to use less memory
 /*
