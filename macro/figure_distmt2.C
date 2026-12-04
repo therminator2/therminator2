@@ -703,10 +703,11 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
 
     TString xtitle = "#it{m}_{T}#minus#it{m}_{0} [MeV/#it{c^{2}}]";
    // TString ytitle = "1/#it{m}_{t}^{2} #left.d^{2}#it{N}/d#it{m}_{t}d#it{y}#right|_{y=0} [(MeV/#it{c})^{-3}]";
-    TString ytitle = "1/#it{m}_{t}^{2} #left(d^{2}#it{N}/d#it{m}_{t}d#it{y}#right)_{y=0} [(MeV/#it{c}^{2})^{-3}]";
+    // No y = 0 in the titles: the spectra are in several rapidity ranges, given in the figures
+    TString ytitle = "1/#it{m}_{T}^{2} d^{2}#it{N}/d#it{m}_{T}d#it{y} [(MeV/#it{c}^{2})^{-3}]";
     TString xtitle_pt = "#it{p}_{T} [MeV/#it{c}]";
    // TString ytitle_pt = "#left.d^{2}#it{N}/d#it{p}_{t}d#it{y}#right|_{y=0} [(MeV/#it{c})^{-1}]";
-    TString ytitle_pt = "#left(d^{2}#it{N}/d#it{p}_{t}d#it{y}#right)_{y=0} [(MeV/#it{c})^{-1}]";
+    TString ytitle_pt = "d^{2}#it{N}/d#it{p}_{T}d#it{y} [(MeV/#it{c})^{-1}]";
 
     // Create histograms
     for (int id = 0; id < _N_IDS_; ++id)
