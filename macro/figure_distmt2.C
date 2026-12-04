@@ -385,6 +385,8 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
 // Index of the pi-/pi+ ratio in Subfigures, after the particles 0 ... _N_IDS_-1
 static const Int_t kPionRatio = _N_IDS_;
 static const TString pionRatioName = "#pi^{#minus}/#pi^{#plus}";
+// Upper limit of the m_T - m_0 axis of the ratio figures (the spectra go up to XMax)
+static const Float_t XMaxRatio = 600;
 
 // Particle (or ratio) in the names of the figures
 TString subfigureTxt(int id) {
@@ -427,7 +429,12 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
         }
     }
 
-    vector<TVirtualPad *> canvases = decorate_twopanels(hModel, hRatioPrimer, "hist c", xtitle, pionRatioName, "Exp / Model ratio", false, 1, 0, 1001, hModel->GetMaximum(), hModel->GetMinimum(), 0.1);
+    // Own primer of the lower panel, with the narrower m_T range (hRatioPrimer is shared by all the figures)
+    TH2F *hPrimer = (TH2F*) hRatioPrimer->Clone(Form("%s_%s_%s", hRatioPrimer->GetName(), txtid.Data(), rapRange.Data()));
+    hPrimer->GetXaxis()->SetRangeUser(XMin, XMaxRatio);
+    hModel->GetXaxis()->SetRangeUser(XMin, XMaxRatio);
+
+    vector<TVirtualPad *> canvases = decorate_twopanels(hModel, hPrimer, "hist c", xtitle, pionRatioName, "Exp / Model ratio", false, 1, 0, 1001, hModel->GetMaximum(), hModel->GetMinimum(), 0.1);
     hModel->SetTitle(pionRatioName + " (total)"); // has been erased in the decorate_twopanels function
     hModel->SetLineWidth(LINE_WIDTH);
     hModel->SetMaximum(1.3 * maxRatio);
@@ -435,10 +442,11 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
     canvases[0]->SetName(Form("canvas_%s_%s_%s",txtid.Data(),rapRange.Data(),subdir.Data()));
     canvases[1]->SetName(Form("canvas_%s_%s_%s_pad_up",txtid.Data(),rapRange.Data(),subdir.Data()));
     canvases[2]->SetName(Form("canvas_%s_%s_%s_pad_down",txtid.Data(),rapRange.Data(),subdir.Data()));
-    hRatioPrimer->GetYaxis()->SetNdivisions(505);
+    hPrimer->GetYaxis()->SetNdivisions(505);
     canvases[1]->cd();
-    // Histogram legend
-    TLegend* LegendPart    = new TLegend(0.65,0.68,0.9,0.9, "",    "brNDC");
+    // Histogram legend: only one line, below the rapidity range, which is in the upper right corner (in the upper
+    // left one, as in the spectra, it would collide with the data points and the curve)
+    TLegend* LegendPart    = new TLegend(0.65,0.76,0.9,0.84, "",    "brNDC");
     LegendPart->SetBorderSize(0);
     LegendPart->SetFillColor(0);
     LegendPart->SetFillStyle(1001);
@@ -452,7 +460,7 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
     }
     LegendPart ->Draw();
     TPaveText *partLabel = setOPT_text2(pionRatioName.Data(),0.7,0.4761821,0.9,0.656007,kBlack,0.1);
-    TPaveText *pt = setOPT_text2(rapName.Data(),0.25,0.85,0.45,0.95,9,0.039);
+    TPaveText *pt = setOPT_text2(rapName.Data(),0.7,0.85,0.9,0.95,9,0.039);
 
     if (hExp != nullptr)
     {
@@ -461,7 +469,7 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
         TPaveText *paraText = setOPT_text2(strParam,0.6,0.6,0.7,0.7,kBlack,0.035);
 
         int getNBins = hExp->GetNbinsX();
-        TLine *lLimit = new TLine(XMin,1,XMax,1);
+        TLine *lLimit = new TLine(XMin,1,XMaxRatio,1);
         lLimit->SetLineStyle(9);
         lLimit->SetLineColor(2);
         TH1D *hRatio = new TH1D(Form("hRatio_%s_%s_%s",subdir.Data(),txtid.Data(),rapRange.Data())," ;m_{T} - m_{0} [MeV/c^{2}];Exp / Model ratio",
@@ -492,6 +500,7 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
             if(yExp > 0 && yModel > 0)
                 hRatio->SetBinContent(i,yExp/yModel);
         }
+        hRatio->GetXaxis()->SetRangeUser(XMin,XMaxRatio);
 
         canvases[2]->cd();
         hRatio->Draw("same p");
