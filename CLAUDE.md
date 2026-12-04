@@ -64,10 +64,14 @@ updated when Coulomb defaults there change.
    `outName`; input files are opened read-only.
 
 The macros include GSI-only helpers (`/u/harabasz/HistogramTemplate/*.C`, `/u/harabasz/utils/root_utils.h`, HADES
-`hphysicsconstants.h`). To test them elsewhere, run a copy with minimal stand-ins for those functions. The real
-`decorate_twopanels` transfers the x range between the histogram and the lower-panel primer **in bin numbers**: a
-primer must have the binning of the histogram it is drawn with, otherwise the range comes out wrong (the stand-ins
-don't reproduce this).
+`hphysicsconstants.h`). To test them elsewhere, run a copy with minimal stand-ins for those functions, or with copies
+of the real helpers (`ssh lx-pool.gsi.de 'cat /u/harabasz/HistogramTemplate/decorate_twopanels.C'`; `/u` is
+mounted on lx-pool, `/lustre` is not, so the produced figures can't be read from there). Locally, macros run with
+Homebrew ROOT (`/opt/homebrew/bin/root`, 6.42; 6.34 broke when the macOS SDK it was built against was removed). For
+layout checks (overlapping titles and labels), render with the real `decorate_twopanels`: its margins, sizes and
+offsets decide the result. The real `decorate_twopanels` transfers the x range between the histogram and the
+lower-panel primer **in bin numbers**: a primer must have the binning of the histogram it is drawn with, otherwise the
+range comes out wrong (the stand-ins don't reproduce this).
 
 ### Experimental data for testDistmt.cc
 
@@ -85,6 +89,8 @@ Not in git: copy them to `macro/` (also at GSI); a missing file gives a warning 
 
 ## Working with the user
 
+- At GSI, only copy the files that are needed to the local machine; never run anything there (no ROOT, scripts or
+  temporary directories). Anything that must run at GSI is for the user to run.
 - Commit only when asked; the user pushes. Commit messages: a one-line summary (`<file or component>: <what>`), then a
   short explanatory body.
 - Keep changes consistent with the existing code style; integrate changes from the GSI copy "neatly" (separate,
