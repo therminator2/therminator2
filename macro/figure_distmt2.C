@@ -877,7 +877,7 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
             {
                 expFile  = expFileP;
             }
-            TString strParam = Form("#splitline{%s %.1f, %s %.4f,}{%s %.1f}","T = ",Temp,"H = ",Hubb,"#delta = ",delt);
+            TString strParam = Form("#splitline{%s %.1f, %s %.4f,}{%s %.1f, %s %.1f}","T = ",Temp,"H = ",Hubb,"#delta = ",delt,"#varepsilon = ",epsi);
             ToReturn result = make_figure(id, j, H1D, hRatioPrimer, xtitle, ytitle, rapRange[j], rapName[j], param.ToString(), expFile, graphName[j], 
                     strParam, aOutDir);
             out->cd();
@@ -912,7 +912,7 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
     // Ratio pi-/pi+ of the m_T spectra, from the scaled spectra above
     for (int j = 0; j < _N_RAP_; j++)
     {
-        TString strParam = Form("#splitline{%s %.1f, %s %.4f,}{%s %.1f}","T = ",Temp,"H = ",Hubb,"#delta = ",delt);
+        TString strParam = Form("#splitline{%s %.1f, %s %.4f,}{%s %.1f, %s %.1f}","T = ",Temp,"H = ",Hubb,"#delta = ",delt,"#varepsilon = ",epsi);
         TH1D *hModelRatio = nullptr;
         ToReturn result = make_ratio_figure(j, H1D, hRatioPrimer, xtitle, rapRange[j], rapName[j], param.ToString(),
                 expFilePiM, expFilePiP, graphName[j], strParam, hModelRatio);
@@ -926,7 +926,7 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
 
     // Ratio pi-/pi+ of the rapidity distributions (only the ratio, no figures of the distributions themselves)
     {
-        TString strParam = Form("#splitline{%s %.1f, %s %.4f,}{%s %.1f}","T = ",Temp,"H = ",Hubb,"#delta = ",delt);
+        TString strParam = Form("#splitline{%s %.1f, %s %.4f,}{%s %.1f, %s %.1f}","T = ",Temp,"H = ",Hubb,"#delta = ",delt,"#varepsilon = ",epsi);
         TFile *expFileRap = gSystem->AccessPathName(expFileRapName) ? nullptr : TFile::Open(expFileRapName);
         if (expFileRap == nullptr) {
             cout << "WARNING: " << expFileRapName << " not found in " << gSystem->WorkingDirectory()
