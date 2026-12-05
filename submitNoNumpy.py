@@ -217,29 +217,29 @@ NoFiles = 100
 #     { "Hubb" : 0.015,  "epsilon" : 0, "delta" : 1.2 },
 #]
 # With different Tf
-ParamList = [
-    { "Hubb" : 0.03,   "epsilon" : 0, "delta" : 0.2 },
-    { "Hubb" : 0.0225, "epsilon" : 0, "delta" : 0.2 },
-    { "Hubb" : 0.015,  "epsilon" : 0, "delta" : 0.2 },
-    { "Hubb" : 0.03,   "epsilon" : 0, "delta" : 0.4 },
-    { "Hubb" : 0.0225, "epsilon" : 0, "delta" : 0.4 },
-    { "Hubb" : 0.015,  "epsilon" : 0, "delta" : 0.4 },
-    { "Hubb" : 0.0225, "epsilon" : 0, "delta" : 0.6 },
-    { "Hubb" : 0.015,  "epsilon" : 0, "delta" : 0.6 },
-    { "Hubb" : 0.03,   "epsilon" : 0, "delta" : 0.8 },
-    { "Hubb" : 0.0225, "epsilon" : 0, "delta" : 0.8 },
-    { "Hubb" : 0.015,  "epsilon" : 0, "delta" : 0.8 },
-    { "Hubb" : 0.03,   "epsilon" : 0, "delta" : 1.0 },
-    { "Hubb" : 0.0225, "epsilon" : 0, "delta" : 1.0 },
-    { "Hubb" : 0.015,  "epsilon" : 0, "delta" : 1.0 },
+#ParamList = [
+#    { "Hubb" : 0.03,   "epsilon" : 0, "delta" : 0.2 },
+#    { "Hubb" : 0.0225, "epsilon" : 0, "delta" : 0.2 },
+#    { "Hubb" : 0.015,  "epsilon" : 0, "delta" : 0.2 },
+#    { "Hubb" : 0.03,   "epsilon" : 0, "delta" : 0.4 },
+#    { "Hubb" : 0.0225, "epsilon" : 0, "delta" : 0.4 },
+#    { "Hubb" : 0.015,  "epsilon" : 0, "delta" : 0.4 },
+#    { "Hubb" : 0.0225, "epsilon" : 0, "delta" : 0.6 },
+#    { "Hubb" : 0.015,  "epsilon" : 0, "delta" : 0.6 },
+#    { "Hubb" : 0.03,   "epsilon" : 0, "delta" : 0.8 },
+#    { "Hubb" : 0.0225, "epsilon" : 0, "delta" : 0.8 },
+#    { "Hubb" : 0.015,  "epsilon" : 0, "delta" : 0.8 },
+#    { "Hubb" : 0.03,   "epsilon" : 0, "delta" : 1.0 },
+#    { "Hubb" : 0.0225, "epsilon" : 0, "delta" : 1.0 },
+#    { "Hubb" : 0.015,  "epsilon" : 0, "delta" : 1.0 },
 #]
 # Epslion dependence
-#ParamList = [
-#    { "Hubb" : 0.0225, "epsilon" : -0.2, "delta" : 0.4 },
-#    { "Hubb" : 0.0225, "epsilon" : -0.4, "delta" : 0.4 },
-#    { "Hubb" : 0.0225, "epsilon" : -0.6, "delta" : 0.4 },
-#    { "Hubb" : 0.0225, "epsilon" : -0.8, "delta" : 0.4 },
-#]
+ParamList = [
+    { "Hubb" : 0.0225, "epsilon" : -0.2, "delta" : 0.4 },
+    { "Hubb" : 0.0225, "epsilon" : -0.4, "delta" : 0.4 },
+    { "Hubb" : 0.0225, "epsilon" : -0.6, "delta" : 0.4 },
+    { "Hubb" : 0.0225, "epsilon" : -0.8, "delta" : 0.4 },
+]
 # Case A
 #ParamList = [
 #    { "Hubb" : 0.010, "epsilon" : 0.0, "delta" : 0.2 },
