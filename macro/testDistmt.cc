@@ -95,8 +95,8 @@ void testDistmt(char paramsCase = 'b')
     TString outName;
     vector<StructParams> params;
     if (paramsCase == 'b' || paramsCase == 'B') {
-        TString name = "/lustre/hades/user/harabasz/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLoghtCone_fixes_substeps_smoothed_Tf30_c/";
-        outName = "/lustre/hades/user/harabasz/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLoghtCone_fixes_substeps_smoothed_Tf30_c/hists";
+        name = "/lustre/hades/user/harabasz/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/";
+        outName = "/lustre/hades/user/harabasz/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/hists";
         params = {
             StructParams{ "H100", "E0", "D0", 0.0100, 0.0, 0.0},//
             StructParams{ "H100", "E0", "D2", 0.0100, 0.0, 0.2},//
