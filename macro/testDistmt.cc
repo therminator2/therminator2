@@ -139,8 +139,8 @@ void testDistmt(char paramsCase = 'b')
         };
 
     } else {
-        name = "/lustre/hades/user/harabasz/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLoghtCone_fixes_substeps_smoothed_Tf30_c/";
-        outName = "/lustre/hades/user/harabasz/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLoghtCone_fixes_substeps_smoothed_Tf30_c/hists";
+        name = "/lustre/hades/user/harabasz/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/";
+        outName = "/lustre/hades/user/harabasz/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/hists";
         params = {
             StructParams{ "H100", "E0", "D2", 0.0100, 0.0, 0.2},//
                 StructParams{ "H150", "E0", "D2", 0.0150, 0.0, 0.2},//

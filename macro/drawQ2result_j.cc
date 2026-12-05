@@ -139,8 +139,8 @@ void drawQ2result_j()
     for (int j = 0; j < params.size(); ++j) 
     {
         auto param = params[j];
-       // TString filePath = "~/lustre/hades/user/harabasz/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLoghtCone_fixes_substeps_smoothed_Tf30_c/hists/"+
-        TString filePath = "~/lustre/hades/user/harabasz/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLoghtCone_fixes_substeps_smoothed_Tf30_c/hists/"+
+       // TString filePath = "~/lustre/hades/user/harabasz/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/hists/"+
+        TString filePath = "~/lustre/hades/user/harabasz/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/hists/"+
             param.strHubble+"_"+param.strEpsilon+"_"+param.strDelta+"/"+fileName;
         inFile = TFile::Open(filePath);
         if (!inFile || inFile->IsZombie()) {
