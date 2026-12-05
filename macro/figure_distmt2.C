@@ -454,6 +454,7 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
     hModel->SetLineWidth(LINE_WIDTH);
     hModel->SetMaximum(1.3 * maxRatio);
     hModel->SetMinimum(0);
+    hModel->GetYaxis()->ChangeLabelByValue(0., -1, -1, 31); // above the lower edge, not cut by the lower panel
     canvases[0]->SetName(Form("canvas_%s_%s_%s",txtid.Data(),rapRange.Data(),subdir.Data()));
     canvases[1]->SetName(Form("canvas_%s_%s_%s_pad_up",txtid.Data(),rapRange.Data(),subdir.Data()));
     canvases[2]->SetName(Form("canvas_%s_%s_%s_pad_down",txtid.Data(),rapRange.Data(),subdir.Data()));
@@ -602,6 +603,7 @@ vector<TVirtualPad *> make_ratio_rap_figure(TH1D *H1D_rap[_N_IDS_][_N_HISTOGRAMS
     hModel->SetLineWidth(LINE_WIDTH);
     hModel->SetMaximum(2.0 * maxRatio); // the ratio is flat in y: room above it for the labels
     hModel->SetMinimum(0);
+    hModel->GetYaxis()->ChangeLabelByValue(0., -1, -1, 31); // above the lower edge, not cut by the lower panel
     canvases[0]->SetName(Form("canvas_%s_rap_%s",txtid.Data(),subdir.Data()));
     canvases[1]->SetName(Form("canvas_%s_rap_%s_pad_up",txtid.Data(),subdir.Data()));
     canvases[2]->SetName(Form("canvas_%s_rap_%s_pad_down",txtid.Data(),subdir.Data()));
