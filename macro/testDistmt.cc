@@ -12,17 +12,17 @@ using namespace std;
 
 #include "figure_distmt2.C"
 
-using AllSubfigures = std::map<TString, std::pair<Subfigures, Subfigures>>; // H -> pairof(Subfigures)
+using AllSubfigures = std::map<TString, std::pair<Subfigures, Subfigures>>; // H_E (e.g. H225_E4) -> pairof(Subfigures)
 
 template<std::size_t Index>
 void createPlots(AllSubfigures allSubfigures, TString outName) {
     TString strVar = Index > 0 ? "_pt_" : "_mt_";
-    for (auto &[H, rest1] : allSubfigures) {
+    for (auto &[HE, rest1] : allSubfigures) {
         for (auto &[id, rest2] : std::get<Index>(rest1)) {
             for (auto &[irap, canvases] : rest2) {
-                cout << H.Data() << ", " << id << ", " << irap << ", canvases size " << canvases.size() << endl;
+                cout << HE.Data() << ", " << id << ", " << irap << ", canvases size " << canvases.size() << endl;
                 int nx = canvases.size()/2;
-                TCanvas *c = new TCanvas(Form("main_%s_%s_%i_%i", strVar.Data(), H.Data(), id, irap),"",0,0,375*nx,500);
+                TCanvas *c = new TCanvas(Form("main_%s_%s_%i_%i", strVar.Data(), HE.Data(), id, irap),"",0,0,375*nx,500);
                 for (int ix = 0; ix < nx; ++ix) {
                     TVirtualPad *pad_up = canvases[2*ix];
                     TVirtualPad *pad_down = canvases[2*ix+1];
@@ -41,11 +41,11 @@ void createPlots(AllSubfigures allSubfigures, TString outName) {
                 }
                 TString txtid = subfigureTxt(id); // particle, or m211over211 for the pi-/pi+ ratio
                 TString strRap = rapRange[irap];
-                if (id == kPionRatioRap) { // pi-/pi+ as a function of rapidity, one figure per H
-                    c->SaveAs(outName+"/pid"+txtid+"_y_"+H+".png");
+                if (id == kPionRatioRap) { // pi-/pi+ as a function of rapidity, one figure per H and epsilon
+                    c->SaveAs(outName+"/pid"+txtid+"_y_"+HE+".png");
                     continue;
                 }
-                c->SaveAs(outName+"/pid"+txtid+strVar+strRap+"_"+H+".png");
+                c->SaveAs(outName+"/pid"+txtid+strVar+strRap+"_"+HE+".png");
             }
         }
     }
@@ -169,16 +169,17 @@ void testDistmt(char paramsCase = 'b')
         TString aOutName  = Form("%s/%s",outName.Data(),param.ToString().Data());
         std::pair<Subfigures, Subfigures> subfigures = figure_distmt2(aEventDir,aEventDirs,aOutName,temp,param,aEventFiles);
 
+        TString HE = param.strHubble + "_" + param.strEpsilon; // one figure per H and epsilon, one panel per delta
         for (auto& [id, rest1] : subfigures.first) {
             for (auto &[irap, canvases] : rest1) {
-                allSubfigures[param.strHubble].first[id][irap].push_back(canvases[1]);
-                allSubfigures[param.strHubble].first[id][irap].push_back(canvases[2]);
+                allSubfigures[HE].first[id][irap].push_back(canvases[1]);
+                allSubfigures[HE].first[id][irap].push_back(canvases[2]);
             }
         }
         for (auto& [id, rest1] : subfigures.second) {
             for (auto &[irap, canvases] : rest1) {
-                allSubfigures[param.strHubble].second[id][irap].push_back(canvases[1]);
-                allSubfigures[param.strHubble].second[id][irap].push_back(canvases[2]);
+                allSubfigures[HE].second[id][irap].push_back(canvases[1]);
+                allSubfigures[HE].second[id][irap].push_back(canvases[2]);
             }
         }
     }
