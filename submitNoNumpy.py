@@ -323,11 +323,18 @@ try:
 except Exception as e:
     print(e)
 
-# wrap.sh starts the Debian 10 container; at GSI, jobs submitted from the Debian 12
-# container already run in that image, so the job script is started directly
-#command="sbatch --array=1-{3} --mem=2000 --time=0-48:00:00 --partition=long -D {0}  --output={1}/out/slurm-%A_%a.out -- {0}/wrap.sh {0}/jobScript_SL.sh {0}/jobarray.dat {1} {2}".format(submissiondir,outputdir,scriptdir,arrElem)
-command="sbatch --array=1-{3} --mem=2000 --time=0-24:00:00 --partition=long -D {0}  --output={1}/out/slurm-%A_%a.out -- {0}/jobScript_SL.sh {0}/jobarray.dat {1} {2}".format(submissiondir,outputdir,scriptdir,arrElem)
-#command="sbatch --array=1-{3} --mem=2000 --time=0-2:00:00 --partition=long -D {0}  --output={1}/out/slurm-%A_%a.out -- {0}/jobScript_SL.sh {0}/jobarray.dat {1} {2}".format(submissiondir,outputdir,scriptdir,arrElem)
+# Inside a Singularity/Apptainer container (e.g. GSI's Debian 12 VAE container), jobs run in the
+# same image on the batch nodes, so the job script is started directly; outside a container,
+# wrap.sh starts the container on the worker node
+insideContainer = any(v in os.environ for v in ("SINGULARITY_CONTAINER", "APPTAINER_CONTAINER")) \
+    or os.path.isdir("/.singularity.d")
+if insideContainer:
+    print("Running inside a container: the job script is started directly")
+    jobstart = "{0}/jobScript_SL.sh".format(submissiondir)
+else:
+    print("Not inside a container: the job script is started through wrap.sh")
+    jobstart = "{0}/wrap.sh {0}/jobScript_SL.sh".format(submissiondir)
+command="sbatch --array=1-{3} --mem=2000 --time=0-24:00:00 --partition=long -D {0}  --output={1}/out/slurm-%A_%a.out -- {4} {0}/jobarray.dat {1} {2}".format(submissiondir,outputdir,scriptdir,arrElem,jobstart)
 print(command)
 os.system(command)
 

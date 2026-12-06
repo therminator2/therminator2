@@ -17,8 +17,9 @@ Fork of THERMINATOR 2 with the Siemens–Rasmussen (SR) freeze-out model, UniGen
   one harmless warning per file about the standard mismatch), UniGen in
   `/lustre/hades/user/harabasz/unigen_new/UniGen-2.3_debian12`. `UniGenDict_rdict.pcm` must be copied from UniGen's
   `base/` to its `lib/`, otherwise saving the first UniGen event segfaults. Jobs submitted from inside the container run
-  in the same image on the batch nodes, so `submitNoNumpy.py` calls `jobScript_SL.sh` directly (not through `wrap.sh`,
-  which starts the old Debian 10 image and fails with a missing `libssl.so.1.1`). The GSI working copy is
+  in the same image on the batch nodes, so `submitNoNumpy.py` then calls `jobScript_SL.sh` directly; submitted from
+  outside a container (detected by `SINGULARITY_CONTAINER`/`APPTAINER_CONTAINER` or `/.singularity.d`), it starts it
+  through `wrap.sh`, which runs it in the Debian 12 VAE container on the worker node. The GSI working copy is
   `/u/harabasz/therminator2_github_new3/therminator2` (a clone; the user pulls there).
 
 ## Checks
