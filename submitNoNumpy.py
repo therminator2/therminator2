@@ -338,3 +338,20 @@ command="sbatch --array=1-{3} --mem=2000 --time=0-24:00:00 --partition=long -D {
 print(command)
 os.system(command)
 
+# The same submission in bash, for reference (e.g. to reuse in other packages):
+#
+# # Inside a Singularity/Apptainer container, jobs run in the same image on the batch nodes,
+# # so the job script is started directly; outside a container, wrap.sh starts the container
+# # on the worker node
+# if [[ -n "${SINGULARITY_CONTAINER+x}" || -n "${APPTAINER_CONTAINER+x}" || -d /.singularity.d ]]; then
+#     echo "Running inside a container: the job script is started directly"
+#     jobstart=("${submissiondir}/jobScript_SL.sh")
+# else
+#     echo "Not inside a container: the job script is started through wrap.sh"
+#     jobstart=("${submissiondir}/wrap.sh" "${submissiondir}/jobScript_SL.sh")
+# fi
+# command=(sbatch --array=1-"${arrElem}" --mem=2000 --time=0-24:00:00 --partition=long -D "${submissiondir}"
+#          --output="${outputdir}/out/slurm-%A_%a.out" -- "${jobstart[@]}" "${submissiondir}/jobarray.dat"
+#          "${outputdir}" "${scriptdir}")
+# echo "${command[*]}"
+# "${command[@]}"
