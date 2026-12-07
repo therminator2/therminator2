@@ -657,6 +657,13 @@ vector<TVirtualPad *> make_ratio_rap_figure(TH1D *H1D_rap[_N_IDS_][_N_HISTOGRAMS
 
 using Subfigures = std::map<int, std::map<int, std::vector<TVirtualPad *>>>; // id -> y -> canvases
 
+// Text with the parameters of the model in the upper panels of the figures
+TString paramText(double Temp, const StructParams &param)
+{
+    return Form("#splitline{%s %.1f, %s %.4f,}{%s %.1f, %s %.1f}","T = ",Temp,"H = ",param.hubble,"#delta = ",param.delta,
+                "#varepsilon = ",param.epsilon);
+}
+
 std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEventDirs, TString aOutDir, double Temp, 
         StructParams param, Int_t aEventFiles = 10)
 {
@@ -882,7 +889,7 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
             {
                 expFile  = expFileP;
             }
-            TString strParam = Form("#splitline{%s %.1f, %s %.4f,}{%s %.1f, %s %.1f}","T = ",Temp,"H = ",Hubb,"#delta = ",delt,"#varepsilon = ",epsi);
+            TString strParam = paramText(Temp, param);
             ToReturn result = make_figure(id, j, H1D, hRatioPrimer, xtitle, ytitle, rapRange[j], rapName[j], param.ToString(), expFile, graphName[j], 
                     strParam, aOutDir);
             out->cd();
@@ -917,7 +924,7 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
     // Ratio pi-/pi+ of the m_T spectra, from the scaled spectra above
     for (int j = 0; j < _N_RAP_; j++)
     {
-        TString strParam = Form("#splitline{%s %.1f, %s %.4f,}{%s %.1f, %s %.1f}","T = ",Temp,"H = ",Hubb,"#delta = ",delt,"#varepsilon = ",epsi);
+        TString strParam = paramText(Temp, param);
         TH1D *hModelRatio = nullptr;
         ToReturn result = make_ratio_figure(j, H1D, hRatioPrimer, xtitle, rapRange[j], rapName[j], param.ToString(),
                 expFilePiM, expFilePiP, graphName[j], strParam, hModelRatio);
@@ -931,7 +938,7 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
 
     // Ratio pi-/pi+ of the rapidity distributions (only the ratio, no figures of the distributions themselves)
     {
-        TString strParam = Form("#splitline{%s %.1f, %s %.4f,}{%s %.1f, %s %.1f}","T = ",Temp,"H = ",Hubb,"#delta = ",delt,"#varepsilon = ",epsi);
+        TString strParam = paramText(Temp, param);
         TFile *expFileRap = gSystem->AccessPathName(expFileRapName) ? nullptr : TFile::Open(expFileRapName);
         if (expFileRap == nullptr) {
             cout << "WARNING: " << expFileRapName << " not found in " << gSystem->WorkingDirectory()

@@ -14,6 +14,16 @@ using namespace std;
 
 using AllSubfigures = std::map<TString, std::pair<Subfigures, Subfigures>>; // H_E (e.g. H225_E4) -> pairof(Subfigures)
 
+// Draws the upper and lower pad of a subfigure as column ix of nx in the current canvas, at their heights
+void drawColumn(TVirtualPad *pad_up, TVirtualPad *pad_down, int ix, int nx) {
+    for (TVirtualPad *pad : {pad_up, pad_down}) {
+        double ylow = pad->GetYlowNDC();
+        double yup  = ylow + pad->GetHNDC();
+        pad->SetPad(1.0 * ix / nx, ylow, 1.0 * (ix+1) / nx, yup);
+        pad->Draw();
+    }
+}
+
 template<std::size_t Index>
 void createPlots(AllSubfigures allSubfigures, TString outName) {
     TString strVar = Index > 0 ? "_pt_" : "_mt_";
@@ -24,20 +34,7 @@ void createPlots(AllSubfigures allSubfigures, TString outName) {
                 int nx = canvases.size()/2;
                 TCanvas *c = new TCanvas(Form("main_%s_%s_%i_%i", strVar.Data(), HE.Data(), id, irap),"",0,0,375*nx,500);
                 for (int ix = 0; ix < nx; ++ix) {
-                    TVirtualPad *pad_up = canvases[2*ix];
-                    TVirtualPad *pad_down = canvases[2*ix+1];
-                    double ylow = pad_up->GetYlowNDC();
-                    double yup  = ylow + pad_up->GetHNDC();
-                    double xlow = 1.0 * ix / nx;
-                    double xup = 1.0 * (ix+1) / nx;
-                    pad_up->SetPad(xlow, ylow, xup, yup);
-                    pad_up->Draw();
-                    ylow = pad_down->GetYlowNDC();
-                    yup  = ylow + pad_down->GetHNDC();
-                    xlow = 1.0 * ix / nx;
-                    xup = 1.0 * (ix+1) / nx;
-                    pad_down->SetPad(xlow, ylow, xup, yup);
-                    pad_down->Draw();
+                    drawColumn(canvases[2*ix], canvases[2*ix+1], ix, nx);
                 }
                 TString txtid = subfigureTxt(id); // particle, or m211over211 for the pi-/pi+ ratio
                 TString strRap = rapRange[irap];
@@ -51,6 +48,74 @@ void createPlots(AllSubfigures allSubfigures, TString outName) {
     }
 }
 
+// Rapidity slices of the m_T and p_T spectra (also used for Q^2) in the order of increasing y
+static const int rapOrder[_N_RAP_] = {4, 3, 0, 1, 2};
+
+// Figures of one parameter set, in its directory aOutDir (with hists2.root): p_T spectra of pi- and pi+ and the
+// ratio pi-/pi+ of the m_T spectra with one column (upper and lower panel) per rapidity slice, and the ratio pi-/pi+
+// of the rapidity distributions. The panels are the pads of figure_distmt2, also used in the figures of createPlots:
+// their own parameter text (strParam) is taken out while these figures are saved and put back afterwards, and the
+// parameters are written once, in the first column.
+void createParamPlots(const std::pair<Subfigures, Subfigures> &subfigures, TString aOutDir, TString strParam,
+                      TString set) {
+    struct Figure {
+        const std::map<int, std::vector<TVirtualPad *>> *slices;
+        TString name;
+    };
+    vector<Figure> figures;
+    const Int_t iPiM = indexOf(_N_IDS_, ids, -211);
+    const Int_t iPiP = indexOf(_N_IDS_, ids, 211);
+    for (Int_t id : {iPiM, iPiP}) {
+        if (subfigures.second.count(id)) {
+            figures.push_back({&subfigures.second.at(id), "pid" + subfigureTxt(id) + "_pt_rapslices"});
+        }
+    }
+    if (subfigures.first.count(kPionRatio)) {
+        figures.push_back({&subfigures.first.at(kPionRatio), "pid" + subfigureTxt(kPionRatio) + "_mt_rapslices"});
+    }
+    if (subfigures.first.count(kPionRatioRap)) {
+        figures.push_back({&subfigures.first.at(kPionRatioRap), "pid" + subfigureTxt(kPionRatioRap) + "_y"});
+    }
+
+    for (const Figure &figure : figures) {
+        // Columns: the rapidity slices in the order of increasing y, or the only one of the rapidity ratio
+        vector<const vector<TVirtualPad *> *> columns;
+        for (int irap : rapOrder) {
+            if (figure.slices->count(irap)) columns.push_back(&figure.slices->at(irap));
+        }
+        if (columns.empty() && figure.slices->size() == 1) columns.push_back(&figure.slices->begin()->second);
+        const int nx = columns.size();
+        if (nx == 0) continue;
+
+        TCanvas *c = new TCanvas(Form("param_%s_%s", figure.name.Data(), set.Data()), "", 0, 0, 375*nx, 500);
+        vector<std::pair<TVirtualPad *, TObject *>> hidden;
+        for (int ix = 0; ix < nx; ++ix) {
+            TVirtualPad *pad_up = columns[ix]->at(1);
+            TIter next(pad_up->GetListOfPrimitives());
+            while (TObject *obj = next()) {
+                TPaveText *pave = dynamic_cast<TPaveText *>(obj);
+                if (pave != nullptr && pave->GetLine(0) != nullptr && strParam == pave->GetLine(0)->GetTitle()) {
+                    hidden.push_back(std::make_pair(pad_up, obj));
+                }
+            }
+            drawColumn(pad_up, columns[ix]->at(2), ix, nx);
+        }
+        for (auto &[pad, obj] : hidden) pad->GetListOfPrimitives()->Remove(obj);
+
+        // Parameters in the first column, where setOPT_text2 puts them in the upper panel (0.6-0.7 of the pad), with
+        // the text size relative to the canvas instead of the pad (font precision 2: size relative to the smaller of
+        // width and height)
+        TVirtualPad *pad_up = columns[0]->at(1);
+        double padSize = TMath::Min(pad_up->GetWNDC() * c->GetWw(), pad_up->GetHNDC() * c->GetWh());
+        double canvasSize = TMath::Min(c->GetWw(), c->GetWh());
+        double x0 = pad_up->GetXlowNDC(), y0 = pad_up->GetYlowNDC(), w = pad_up->GetWNDC(), h = pad_up->GetHNDC();
+        c->cd();
+        setOPT_text2(strParam, x0 + 0.6 * w, y0 + 0.6 * h, x0 + 0.7 * w, y0 + 0.7 * h, kBlack, 0.035 * padSize / canvasSize);
+
+        c->SaveAs(aOutDir + "/" + figure.name + ".png");
+        for (auto &[pad, obj] : hidden) pad->GetListOfPrimitives()->Add(obj);
+    }
+}
 
 // Input of figure_distmt2 for one parameter set: <name>/<set>/events.root if the jobs have been merged
 // with mergeJobOutput.py, otherwise the pattern <name>/<set>_fileNUM/sr/ of the job directories
@@ -168,6 +233,7 @@ void testDistmt(char paramsCase = 'b')
         TString aEventDir = eventSource(name, param.ToString(), aEventDirs, aEventFiles);
         TString aOutName  = Form("%s/%s",outName.Data(),param.ToString().Data());
         std::pair<Subfigures, Subfigures> subfigures = figure_distmt2(aEventDir,aEventDirs,aOutName,temp,param,aEventFiles);
+        createParamPlots(subfigures, aOutName, paramText(temp, param), param.ToString());
 
         TString HE = param.strHubble + "_" + param.strEpsilon; // one figure per H and epsilon, one panel per delta
         for (auto& [id, rest1] : subfigures.first) {
