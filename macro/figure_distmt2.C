@@ -421,6 +421,9 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
     // Model: total pi- over total pi+ (the weights 1/m_T^2 and the normalisations cancel)
     hModel = (TH1D*) H1D[iPiM][0][j]->Clone(Form("H0_%s_pid%s_%s", subdir.Data(), txtid.Data(), rapRange.Data()));
     hModel->Divide(H1D[iPiP][0][j]);
+    // The clone keeps the range of the pi- spectrum set in make_figure, so GetMaximum() would return that
+    hModel->SetMaximum();
+    hModel->SetMinimum();
 
     // Experiment: in the bins where both spectra are measured
     TH1D *hExp = nullptr;
