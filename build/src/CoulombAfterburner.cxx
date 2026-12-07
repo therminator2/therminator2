@@ -561,6 +561,10 @@ void CoulombAfterburner::Finalize() {
     m_h2TotalV->Write();
     m_h2TotalRadPower->Write();
     m_h2TotalPdotA->Write();
+    // The table N_part vs b of the Glauber MC that the impact parameters of the spectators are sampled from
+    if (m_hNpartImpB != nullptr) {
+        m_hNpartImpB->Write();
+    }
     m_fileHistOut->Close();
     cout << "After writing hists to file" << endl;
 
@@ -761,7 +765,9 @@ Int_t CoulombAfterburner::AddSpectators(std::list<Particle> *tParticles, Time tE
         m_mcg->Run(10000);
         TNtuple  *nt=m_mcg->GetNtuple();
         m_hNpartImpB = new TH2F("hNpartImpB","hNpartImpB",100,0,20,400,0,400);
-        nt->Project("hNpartImpB","Npart:B");
+        nt->Project("hNpartImpB","Npart:B"); // finds the histogram by name in gDirectory
+        // Kept out of the files open now; written to controlHists.root in Finalize
+        m_hNpartImpB->SetDirectory(nullptr);
     }
     // TGlauberMC works in fm
     Length tImpB = SampleImpB(tParticles);
