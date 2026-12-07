@@ -110,9 +110,13 @@ Vec3<Force> CoulombAfterburner::CalculateTotalForce(
         Vec3<Length> tPartOtherPos;
         Vec3<Speed> tPartOtherVel;
         Vec3<Acceleration> tPartOtherAcc;
-        if (!RetardedSource(tPartIter, tPartOtherIter, tPartPos, tCurrentTime, tBestIs, iStep,
+        RetardedSourceInfo tSourceInfo;
+        bool tHasSource = RetardedSource(tPartIter, tPartOtherIter, tPartPos, tCurrentTime, tBestIs, iStep,
                     tPartOtherPos, tPartOtherVel, tPartOtherAcc,
-                    m_FindProblem && tPartIter->eid == m_DebugEid && iStep == m_DebugStep && tPartOtherIter->eid == m_DebugOtherEid))
+                    m_FindProblem && tPartIter->eid == m_DebugEid && iStep == m_DebugStep && tPartOtherIter->eid == m_DebugOtherEid,
+                    &tSourceInfo);
+        FillRetardedSourceHists(tSourceInfo, TMath::Abs(tQ * tOtherQ));
+        if (!tHasSource)
         {
             continue;
         }
@@ -274,16 +278,22 @@ bool CoulombAfterburner::HasFiniteKinematics(const Particle &aParticle)
 // tTime may be up to one time step after the last recorded point of the trajectories (force at the new position).
 bool CoulombAfterburner::RetardedSource(std::list<Particle>::iterator &tPartIter, std::list<Particle>::iterator &tPartOtherIter,
         const Vec3<Length> &tPos, Time tTime, int **tBestIs, Int_t iStep,
-        Vec3<Length> &tOtherPos, Vec3<Speed> &tOtherVel, Vec3<Acceleration> &tOtherAcc, bool debug)
+        Vec3<Length> &tOtherPos, Vec3<Speed> &tOtherVel, Vec3<Acceleration> &tOtherAcc, bool debug,
+        RetardedSourceInfo *aInfo)
 {
     Int_t tOtherEid = tPartOtherIter->eid;
     std::vector<SpaceTimePoint> &tTrajectory = m_coordinates[tOtherEid];
     std::vector<Vec3<Speed> > &tVelocities = m_velocities[tOtherEid];
     std::vector<Vec3<Acceleration> > &tAccelerations = m_accelerations[tOtherEid];
     unsigned long tSize = tTrajectory.size();
+    // For the control histograms: where the source is taken from (set before each return)
+    RetardedSourceInfo tInfoDummy;
+    RetardedSourceInfo &tInfo = aInfo != nullptr ? *aInfo : tInfoDummy;
+    tInfo = RetardedSourceInfo();
     if (tSize == 0) {
         return false;
     }
+    tInfo.sinceFreezeout = tTime - tTrajectory[0].t;
 
     Length tBestInterval;
     unsigned long tLastBestI = tBestIs[tPartIter->eid][tOtherEid] > -1 ? tBestIs[tPartIter->eid][tOtherEid] : 0;
@@ -326,6 +336,7 @@ bool CoulombAfterburner::RetardedSource(std::list<Particle>::iterator &tPartIter
         tOtherPos = tX0 + tV0 * (tTimeRet - tT0);
         tOtherVel = tV0;
         tOtherAcc = tAccelerationAt(tTimeRet);
+        tInfo.kind = kRetAfterLast;
         return true;
     }
 
@@ -344,10 +355,12 @@ bool CoulombAfterburner::RetardedSource(std::list<Particle>::iterator &tPartIter
         tOtherPos = tX0 + tV0 * (tTimeRet - tT0);
         tOtherVel = tV0;
         tOtherAcc = tAccelerationAt(tTimeRet);
+        tInfo.kind = kRetDecayProductBefore;
         return true;
     }
 
     tOtherPos = tTrajectory[tBestI].x;
+    tInfo.kind = kRetTrajectory;
     tOtherVel = tVelocities[tBestI];
     tOtherAcc = tAccelerations[tBestI];
 
@@ -356,11 +369,6 @@ bool CoulombAfterburner::RetardedSource(std::list<Particle>::iterator &tPartIter
         // Primary particle and the crossing is close to or before freeze-out:
         // extrapolate the trajectory backwards from freeze-out with the initial velocity
         bool tOtherIsSpectator = IsSpectator(tPartOtherIter);
-        if (tOtherIsSpectator && !m_ExtrapolateSpectators) {
-            return false;
-        } else if (!tOtherIsSpectator && !m_ExtrapolateFireball) {
-            return false;
-        }
         Time tZeroTime = tTrajectory[0].t;
         const Vec3<Length> &tX0 = tTrajectory[0].x;
         const Vec3<Speed> &tIniV = tVelocities[0];
@@ -368,6 +376,18 @@ bool CoulombAfterburner::RetardedSource(std::list<Particle>::iterator &tPartIter
         // No solution for extrapolated past trajectory of the other particle crossing the past light cone
         // of the current particle. They are not causaly connected
         if (!IsFinite(tTimePreFreeze)) {
+            tInfo.kind = kRetNone;
+            return false;
+        }
+        // Before freeze-out (the crossing can also be in the first time step after it, then it stays kRetTrajectory)
+        if (tTimePreFreeze < tZeroTime) {
+            tInfo.kind = tOtherIsSpectator ? kRetSpectatorBefore : kRetFireballBefore;
+            tInfo.depth = tZeroTime - tTimePreFreeze;
+            tInfo.spectator = tOtherIsSpectator;
+        }
+        if ((tOtherIsSpectator && !m_ExtrapolateSpectators) || (!tOtherIsSpectator && !m_ExtrapolateFireball)) {
+            // (also a crossing in the first time step after freeze-out is left out then; its depth stays 0)
+            tInfo.kind = kRetExtrapolationOff;
             return false;
         }
         tOtherPos = tX0 + tIniV * (tTimePreFreeze - tZeroTime);
@@ -401,8 +421,29 @@ bool CoulombAfterburner::RetardedSource(std::list<Particle>::iterator &tPartIter
 }
 
 
+void CoulombAfterburner::FillRetardedSourceHists(const RetardedSourceInfo &aInfo, double aWeight)
+{
+    if (m_hRetSourceKind == nullptr || aWeight == 0) {
+        return; // Init() not called, or no force
+    }
+    m_hRetSourceKind->Fill(aInfo.kind, aWeight);
+    bool tBefore = aInfo.kind == kRetFireballBefore || aInfo.kind == kRetSpectatorBefore ||
+                   (aInfo.kind == kRetExtrapolationOff && aInfo.depth > Time::zero());
+    if (!tBefore) {
+        return;
+    }
+    const double tDepth = aInfo.depth.numerical_value_in(inverse_gev_time);
+    if (aInfo.spectator) {
+        m_hExtrapDepthSpectators->Fill(tDepth, aWeight);
+    } else {
+        m_hExtrapDepthFireball->Fill(tDepth, aWeight);
+        m_h2ExtrapDepthFireball->Fill(aInfo.sinceFreezeout.numerical_value_in(inverse_gev_time), tDepth, aWeight);
+    }
+}
+
 CoulombAfterburner::CoulombAfterburner(int aSteps, double aStepSize, Double_t aR, AbstractEventSaver *aEventSaver, ParticleDB *tPartDB)
-    : m_nSteps(aSteps), m_StepSize(aStepSize * fm_c), mR(aR), mEventSaver(aEventSaver), m_hNpartImpB(nullptr), mKeepTrajectories(false),
+    : m_nSteps(aSteps), m_StepSize(aStepSize * fm_c), mR(aR), mEventSaver(aEventSaver), m_hNpartImpB(nullptr), m_hRetSourceKind(nullptr), m_hExtrapDepthFireball(nullptr),
+      m_hExtrapDepthSpectators(nullptr), m_h2ExtrapDepthFireball(nullptr), mKeepTrajectories(false),
       m_UseSpectators(true), m_ExtrapolateSpectators(true), m_ExtrapolateFireball(true),
       m_FindProblem(true), m_LargeTerm(1.0 * GeV / fm), m_DebugStep(-2), m_DebugEid(-2), m_DebugOtherEid(-2),
       m_Substeps(false), m_SubstepAccuracy(0.05), m_SubstepMax(1024), m_SubstepDistance(1.0 * fm),
@@ -515,6 +556,20 @@ void CoulombAfterburner::Init() {
     m_h2TotalV = new TH2F("h2TotalV","h2TotalV",m_nSteps,0,tTimeRange,400,-2,2);
     m_h2TotalRadPower = new TH2F("h2TotalRadPower","h2TotalRadPower",m_nSteps,0,tTimeRange,400,-2,2);
     m_h2TotalPdotA = new TH2F("h2TotalPdotA","h2TotalPdotA",m_nSteps,0,tTimeRange,400,-2,2);
+    m_hRetSourceKind = new TH1F("hRetSourceKind","Sources of the force (weight |q q'|)",kRetNKinds,0,kRetNKinds);
+    const char *tKindLabels[kRetNKinds] = {"trajectory", "after last point", "decay product before creation",
+        "fireball before freeze-out", "spectator before creation", "extrapolation off", "none"};
+    for (int i = 0; i < kRetNKinds; ++i) {
+        m_hRetSourceKind->GetXaxis()->SetBinLabel(i + 1, tKindLabels[i]);
+    }
+    // Also filled with CoulombExtrapolateFireball/Spectators = 0: how far back the extrapolation would be needed
+    m_hExtrapDepthFireball = new TH1F("hExtrapDepthFireball",
+            "Fireball sources before freeze-out;t_{freeze-out} - t_{ret} [GeV^{-1}];|q q'|",200,0,tTimeRange);
+    m_hExtrapDepthSpectators = new TH1F("hExtrapDepthSpectators",
+            "Spectator sources before creation;t_{creation} - t_{ret} [GeV^{-1}];|q q'|",200,0,tTimeRange);
+    m_h2ExtrapDepthFireball = new TH2F("h2ExtrapDepthFireball",
+            "Fireball sources before freeze-out;t - t_{freeze-out} [GeV^{-1}];t_{freeze-out} - t_{ret} [GeV^{-1}]",
+            100,0,tTimeRange,100,0,tTimeRange);
 
     m_termsCoul = new PairTerms<Force>();
     m_termsVelo = new PairTerms<Force>();
@@ -565,6 +620,10 @@ void CoulombAfterburner::Finalize() {
     if (m_hNpartImpB != nullptr) {
         m_hNpartImpB->Write();
     }
+    m_hRetSourceKind->Write();
+    m_hExtrapDepthFireball->Write();
+    m_hExtrapDepthSpectators->Write();
+    m_h2ExtrapDepthFireball->Write();
     m_fileHistOut->Close();
     cout << "After writing hists to file" << endl;
 

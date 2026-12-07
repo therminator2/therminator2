@@ -65,10 +65,29 @@ class CoulombAfterburner : public AbstractAfterburner {
     // Vector potential (as phi v / c, an energy, like phi) and scalar potential of unit charges, at the particle
     std::pair<CoulombUnits::Vec3<CoulombUnits::Energy>, CoulombUnits::Energy> CalculatePotentials(std::list<Particle>::iterator &,
             std::list<Particle> *, int ** tBestIs, CoulombUnits::Time tCurrentTime, Int_t iStep);
+    // Where RetardedSource() took the source from, for the control histograms of the sources before freeze-out
+    enum RetardedSourceKind {
+        kRetTrajectory,          // the recorded trajectory (after the creation of the source)
+        kRetAfterLast,           // extrapolated forwards from the last recorded point
+        kRetDecayProductBefore,  // decay product, extrapolated backwards to its creation
+        kRetFireballBefore,      // primary fireball particle, extrapolated backwards before its freeze-out
+        kRetSpectatorBefore,     // spectator, extrapolated backwards before its creation
+        kRetExtrapolationOff,    // as the two above, but not used: CoulombExtrapolateFireball/Spectators = 0
+        kRetNone,                // not used: not causally connected, not created yet, or decayed
+        kRetNKinds
+    };
+    struct RetardedSourceInfo {
+        RetardedSourceKind kind = kRetNone;
+        CoulombUnits::Time depth = CoulombUnits::Time::zero();   // freeze-out time - retarded time (kRetFireballBefore,
+                                                                 // kRetSpectatorBefore, kRetExtrapolationOff)
+        CoulombUnits::Time sinceFreezeout = CoulombUnits::Time::zero(); // time of the field point - freeze-out time
+        bool spectator = false;
+    };
     bool RetardedSource(std::list<Particle>::iterator &tPartIter, std::list<Particle>::iterator &tPartOtherIter,
             const CoulombUnits::Vec3<CoulombUnits::Length> &tPos, CoulombUnits::Time tTime, int **tBestIs, Int_t iStep,
             CoulombUnits::Vec3<CoulombUnits::Length> &tOtherPos, CoulombUnits::Vec3<CoulombUnits::Speed> &tOtherVel,
-            CoulombUnits::Vec3<CoulombUnits::Acceleration> &tOtherAcc, bool debug = false);
+            CoulombUnits::Vec3<CoulombUnits::Acceleration> &tOtherAcc, bool debug = false, RetardedSourceInfo *aInfo = nullptr);
+    void FillRetardedSourceHists(const RetardedSourceInfo &aInfo, double aWeight);
     // Close pairs: pairs of charged particles whose encounter during the current time step is too short for the step
     // (see FindCloseGroups()). Their mutual force is left out of CalculateTotalForce() and integrated with sub-steps.
     struct CloseGroup {
@@ -167,6 +186,12 @@ class CoulombAfterburner : public AbstractAfterburner {
     ParticleType *mNeutronSpectatorBType;
 
     TH2F *m_hNpartImpB;
+    // Sources of the force by kind (RetardedSourceKind), and how far before freeze-out the extrapolated sources of
+    // the fireball and the spectators are needed; all weighted by |q q'| of the pair, filled in CalculateTotalForce
+    TH1F *m_hRetSourceKind;
+    TH1F *m_hExtrapDepthFireball;
+    TH1F *m_hExtrapDepthSpectators;
+    TH2F *m_h2ExtrapDepthFireball;
     std::map<Int_t, TH1F *> m_hImpBprojs;
 
   unsigned int *m_FirstStepExists;
