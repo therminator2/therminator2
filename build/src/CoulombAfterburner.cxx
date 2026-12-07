@@ -557,7 +557,7 @@ void CoulombAfterburner::Init() {
     m_h2TotalRadPower = new TH2F("h2TotalRadPower","h2TotalRadPower",m_nSteps,0,tTimeRange,400,-2,2);
     m_h2TotalPdotA = new TH2F("h2TotalPdotA","h2TotalPdotA",m_nSteps,0,tTimeRange,400,-2,2);
     m_hRetSourceKind = new TH1F("hRetSourceKind","Sources of the force (weight |q q'|)",kRetNKinds,0,kRetNKinds);
-    const char *tKindLabels[kRetNKinds] = {"trajectory", "after last point", "decay product before creation",
+    const char *tKindLabels[kRetNKinds] = {"trajectory", "after last point", "decay product before first step",
         "fireball before freeze-out", "spectator before creation", "extrapolation off", "none"};
     for (int i = 0; i < kRetNKinds; ++i) {
         m_hRetSourceKind->GetXaxis()->SetBinLabel(i + 1, tKindLabels[i]);

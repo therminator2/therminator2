@@ -69,7 +69,7 @@ class CoulombAfterburner : public AbstractAfterburner {
     enum RetardedSourceKind {
         kRetTrajectory,          // the recorded trajectory (after the creation of the source)
         kRetAfterLast,           // extrapolated forwards from the last recorded point
-        kRetDecayProductBefore,  // decay product, extrapolated backwards to its creation
+        kRetDecayProductBefore,  // decay product between its creation and its first time step (moved freely)
         kRetFireballBefore,      // primary fireball particle, extrapolated backwards before its freeze-out
         kRetSpectatorBefore,     // spectator, extrapolated backwards before its creation
         kRetExtrapolationOff,    // as the two above, but not used: CoulombExtrapolateFireball/Spectators = 0
