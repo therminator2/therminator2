@@ -1,6 +1,8 @@
 #include "THGlobal.h"
 #include "TextEventReader.h"
 
+#include <sstream>
+
 void TextEventReader::SetupInput(TString aEventDir, Int_t) {
 
     char Buff[100];
