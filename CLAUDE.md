@@ -61,7 +61,9 @@ updated when Coulomb defaults there change.
    and one SLURM log, records merged jobs (seed + file fingerprint) in `<set>/merged_jobs.txt`, removes merged job
    directories. Re-running after adding jobs merges only the new ones.
 3. `macro/testDistmt.cc` (run from `macro/`: `root -l -b -q testDistmt.cc`, the experimental data files are read from
-   the current directory): m_T / p_T spectra figures and π⁻/π⁺ ratios, one figure per H, ε and rapidity, one panel per δ.
+   the current directory): m_T / p_T spectra figures and π⁻/π⁺ ratios, one figure per H, ε and rapidity, one panel per δ;
+   in `outName/<set>` (next to its `hists2.root`) figures of one parameter set with one panel per rapidity slice
+   (`*_rapslices.png`: p_T of π⁻ and π⁺, π⁻/π⁺ of m_T) and the π⁻/π⁺ rapidity ratio.
    Reads `<set>/events.root` if merged, otherwise the job directories. Writes only PNGs and `hists2.root` under
    `outName`; input files are opened read-only.
 
