@@ -11,8 +11,9 @@ Fork of THERMINATOR 2 with the Siemens–Rasmussen (SR) freeze-out model, UniGen
   (`-DFMT_HEADER_ONLY`). Don't propose workarounds for older compilers or going back to C++14/17.
 - UniGen output is compiled in when `DIR_UNIGEN` is set (UniGen's `set.sh` exports it); the binary then needs
   `libUniGen` in `LD_LIBRARY_PATH` at run time.
-- **Local**: `source ~/miniforge3/etc/profile.d/conda.sh; conda activate unigen; source ~/UniGen-2.3/set.sh`, then `make`.
-  ROOT 6.36 from conda, built with C++20.
+- **Local**: `source ~/UniGen-2.3/set.sh`, then `make`, with Homebrew ROOT 6.42 (C++20). `~/UniGen-2.3` is a copy of
+  the GSI one with `base/` rebuilt for macOS (`make -B -C base all` in `~/UniGen-2.3`; `libUniGen.so` and
+  `UniGenDict_rdict.pcm` in its `lib/`); its `set.sh` has the local paths, the GSI version is kept as `set.sh.gsi`.
 - **GSI**: Debian 12 container, gcc 12, ROOT 6.36.02 from `/cvmfs/hadessoft.gsi.de/install/debian12/` (built with C++17:
   one harmless warning per file about the standard mismatch), UniGen in
   `/lustre/hades/user/harabasz/unigen_new/UniGen-2.3_debian12`. `UniGenDict_rdict.pcm` must be copied from UniGen's
