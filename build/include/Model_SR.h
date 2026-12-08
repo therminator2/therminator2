@@ -49,7 +49,8 @@ class Model_SR
     double GetH() const { return mH; }
     double GetDelta() const { return mDel; }
     double GetEpsilon() const { return mEps; }
-    void SetR(const double aR) { mR = aR; }
+    // Sets the radius (GeV^-1) and the volume of the hypercube the integrand is sampled in, which depends on it
+    void SetR(const double aR);
     // Largest radius (GeV^-1) at which the flow velocity stays below c everywhere in the source: along z it is
     // sqrt(1 + delta) tanh(H r), in general sqrt(1 + delta cos(2 theta)) tanh(H r); infinite if it stays below c
     double GetMaxR() const;

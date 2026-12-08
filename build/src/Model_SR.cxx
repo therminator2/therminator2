@@ -58,6 +58,13 @@ Model_SR::Model_SR(TRandom2* aRandom, Configurator* aMainConfig)
     mThermo = new Thermodynamics();
     ReadParameters();
     Description();
+    SetR(mR);
+}
+
+void Model_SR::SetR(const double aR)
+{
+    mR = aR;
+    // r in (0, R), (theta, phi) and (theta_p, phi_p) in (0, pi) x (0, 2 pi), zeta in (0, 1)
     mHyperCube = mR * 2*TMath::Pi()*Pi() * 2*TMath::Pi()*Pi();
 }
 
@@ -386,6 +393,9 @@ std::pair<double, double> Model_SR::GetIntegrand(ParticleType* aPartType, bool f
         oss << mA;
         oss << mGammaS;
         oss << mThermo->GetTemperature() ;
+        // Until the hypercube volume followed the radius set by Integrator::AdjustRadius, the multiplicities were
+        // scaled by the starting radius over the final one: the tag keeps the caches written then from being used
+        oss << "hypercubeR";
         if ((mThermo->GetChemistryType() == 0) || (mThermo->GetChemistryType() == 1))
         {
             oss << mThermo->GetMuB() << mThermo->GetMuI() << mThermo->GetMuS() << mThermo->GetMuC();
