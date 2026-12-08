@@ -408,6 +408,46 @@ TString subfigureTxt(int id) {
     return id >= kPionRatio ? TString("m211over211") : idToTxt(id); // kPionRatio and kPionRatioRap
 }
 
+// Ratio pi-/pi+ of the experimental m_T spectra graphName, in the bins where both spectra are measured, named name;
+// nullptr if one of them is missing
+TH1D *expPionRatio(TFile *expFilePiM, TFile *expFilePiP, TString graphName, TString name) {
+    TH1D *hExpPiM = expFilePiM != nullptr ? (TH1D*) expFilePiM->Get(graphName) : nullptr;
+    TH1D *hExpPiP = expFilePiP != nullptr ? (TH1D*) expFilePiP->Get(graphName) : nullptr;
+    if (hExpPiM == nullptr || hExpPiP == nullptr) {
+        return nullptr;
+    }
+    TH1D *hExp = (TH1D*) hExpPiM->Clone(name);
+    hExp->Reset();
+    for (int i = 1; i <= hExp->GetNbinsX(); ++i) {
+        double yPiM = hExpPiM->GetBinContent(i);
+        double yPiP = hExpPiP->GetBinContent(i);
+        if (yPiM > 0 && yPiP > 0) {
+            double ratio = yPiM / yPiP;
+            double error = ratio * TMath::Sqrt(TMath::Power(hExpPiM->GetBinError(i) / yPiM, 2) +
+                                               TMath::Power(hExpPiP->GetBinError(i) / yPiP, 2));
+            hExp->SetBinContent(i, ratio);
+            hExp->SetBinError(i, error);
+        }
+    }
+    return hExp;
+}
+
+// Largest value + error of the filled bins (points), 0 for nullptr
+double maxWithError(TH1 *h) {
+    double result = 0;
+    for (int i = 1; h != nullptr && i <= h->GetNbinsX(); ++i) {
+        if (h->GetBinContent(i) > 0) result = TMath::Max(result, h->GetBinContent(i) + h->GetBinError(i));
+    }
+    return result;
+}
+double maxWithError(TGraph *g) {
+    double result = 0;
+    for (int i = 0; g != nullptr && i < g->GetN(); ++i) {
+        result = TMath::Max(result, g->GetY()[i] + g->GetErrorY(i));
+    }
+    return result;
+}
+
 // Figure of the ratio pi-/pi+ of the m_T spectra, in the same layout as the spectra of make_figure: upper panel the ratio
 // in the model (total spectra) and in the experiment, lower panel the double ratio Exp / Model; the model ratio is
 // returned in hModel
@@ -426,26 +466,8 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
     hModel->SetMinimum();
 
     // Experiment: in the bins where both spectra are measured
-    TH1D *hExp = nullptr;
-    TH1D *hExpPiM = expFilePiM != nullptr ? (TH1D*) expFilePiM->Get(graphName) : nullptr;
-    TH1D *hExpPiP = expFilePiP != nullptr ? (TH1D*) expFilePiP->Get(graphName) : nullptr;
-    double maxRatio = hModel->GetMaximum();
-    if (hExpPiM != nullptr && hExpPiP != nullptr) {
-        hExp = (TH1D*) hExpPiM->Clone(Form("%s_pid%s", graphName.Data(), txtid.Data()));
-        hExp->Reset();
-        for (int i = 1; i <= hExp->GetNbinsX(); ++i) {
-            double yPiM = hExpPiM->GetBinContent(i);
-            double yPiP = hExpPiP->GetBinContent(i);
-            if (yPiM > 0 && yPiP > 0) {
-                double ratio = yPiM / yPiP;
-                double error = ratio * TMath::Sqrt(TMath::Power(hExpPiM->GetBinError(i) / yPiM, 2) +
-                                                   TMath::Power(hExpPiP->GetBinError(i) / yPiP, 2));
-                hExp->SetBinContent(i, ratio);
-                hExp->SetBinError(i, error);
-                maxRatio = TMath::Max(maxRatio, ratio + error);
-            }
-        }
-    }
+    TH1D *hExp = expPionRatio(expFilePiM, expFilePiP, graphName, Form("%s_pid%s", graphName.Data(), txtid.Data()));
+    double maxRatio = TMath::Max(hModel->GetMaximum(), maxWithError(hExp));
 
     // Own primer of the lower panel, with the narrower m_T range (hRatioPrimer is shared by all the figures)
     TH2F *hPrimer = (TH2F*) hRatioPrimer->Clone(Form("%s_%s_%s", hRatioPrimer->GetName(), txtid.Data(), rapRange.Data()));
@@ -541,6 +563,45 @@ static const TString expCentralityRap = "0#minus10%";
 static const Double_t YMinRatio = -0.8;
 static const Double_t YMaxRatio = 0.9;
 
+// Ratio pi-/pi+ of the experimental rapidity distributions (the graphs have the points at the centres of the
+// rapidity bins, without x errors), named name; nullptr if the file or one of the graphs is missing
+TGraphErrors *expPionRatioRap(TFile *expFileRap, TString name) {
+    if (expFileRap == nullptr || expFileRap->IsZombie()) {
+        return nullptr;
+    }
+    TGraphAsymmErrors *gExpPiM = (TGraphAsymmErrors*) expFileRap->Get(expDirRapPiM + "/" + expGraphRap);
+    TGraphAsymmErrors *gExpPiP = (TGraphAsymmErrors*) expFileRap->Get(expDirRapPiP + "/" + expGraphRap);
+    for (auto [graph, dir] : {std::make_pair(gExpPiM, expDirRapPiM), std::make_pair(gExpPiP, expDirRapPiP)}) {
+        if (graph == nullptr) {
+            cout << "WARNING: no graph \"" << dir << "/" << expGraphRap << "\" in " << expFileRap->GetName()
+                 << ", rapidity ratio without experimental data" << endl;
+        }
+    }
+    if (gExpPiM == nullptr || gExpPiP == nullptr) {
+        return nullptr;
+    }
+    TGraphErrors *gExp = new TGraphErrors();
+    gExp->SetName(name);
+    for (int i = 0; i < gExpPiM->GetN(); ++i) {
+        double y = gExpPiM->GetX()[i];
+        double yPiM = gExpPiM->GetY()[i];
+        double yPiP = gExpPiP->Eval(y);
+        if (TMath::Abs(gExpPiP->GetX()[i] - y) < 1e-6) {
+            yPiP = gExpPiP->GetY()[i];
+        }
+        if (yPiM > 0 && yPiP > 0) {
+            double ratio = yPiM / yPiP;
+            double error = ratio * TMath::Sqrt(TMath::Power(gExpPiM->GetErrorY(i) / yPiM, 2) +
+                                               TMath::Power(gExpPiP->GetErrorY(i) / yPiP, 2));
+            int n = gExp->GetN();
+            gExp->SetPoint(n, y, ratio);
+            gExp->SetPointError(n, 0, error);
+        }
+    }
+    cout << "pi-/pi+ vs rapidity: " << gExp->GetN() << " experimental points from " << expFileRap->GetName() << endl;
+    return gExp;
+}
+
 // Figure of the ratio pi-/pi+ of the rapidity distributions, in the same layout as make_ratio_figure; the model ratio
 // is returned in hModel, the experimental one in gExp (nullptr if the experimental file is not found)
 vector<TVirtualPad *> make_ratio_rap_figure(TH1D *H1D_rap[_N_IDS_][_N_HISTOGRAMS_], TH2F *hRatioPrimer, TString subdir,
@@ -555,45 +616,13 @@ vector<TVirtualPad *> make_ratio_rap_figure(TH1D *H1D_rap[_N_IDS_][_N_HISTOGRAMS
     hModel->Divide(H1D_rap[iPiP][0]);
     hModel->GetXaxis()->SetRangeUser(YMinRatio, YMaxRatio);
 
-    // Experiment: the graphs have the points at the centres of the rapidity bins, without x errors
-    gExp = nullptr;
-    TGraphAsymmErrors *gExpPiM = nullptr, *gExpPiP = nullptr;
-    if (expFileRap != nullptr && !expFileRap->IsZombie()) {
-        gExpPiM = (TGraphAsymmErrors*) expFileRap->Get(expDirRapPiM + "/" + expGraphRap);
-        gExpPiP = (TGraphAsymmErrors*) expFileRap->Get(expDirRapPiP + "/" + expGraphRap);
-        for (auto [graph, dir] : {std::make_pair(gExpPiM, expDirRapPiM), std::make_pair(gExpPiP, expDirRapPiP)}) {
-            if (graph == nullptr) {
-                cout << "WARNING: no graph \"" << dir << "/" << expGraphRap << "\" in " << expFileRap->GetName()
-                     << ", rapidity ratio without experimental data" << endl;
-            }
-        }
-    }
+    // Experiment
+    gExp = expPionRatioRap(expFileRap, Form("Graph_rap_from_exp_%s_pid%s", subdir.Data(), txtid.Data()));
     double maxRatio = 0;
     for (int i = hModel->FindBin(YMinRatio); i <= hModel->FindBin(YMaxRatio); ++i) {
         maxRatio = TMath::Max(maxRatio, hModel->GetBinContent(i));
     }
-    if (gExpPiM != nullptr && gExpPiP != nullptr) {
-        gExp = new TGraphErrors();
-        gExp->SetName(Form("Graph_rap_from_exp_%s_pid%s", subdir.Data(), txtid.Data()));
-        for (int i = 0; i < gExpPiM->GetN(); ++i) {
-            double y = gExpPiM->GetX()[i];
-            double yPiM = gExpPiM->GetY()[i];
-            double yPiP = gExpPiP->Eval(y);
-            if (TMath::Abs(gExpPiP->GetX()[i] - y) < 1e-6) {
-                yPiP = gExpPiP->GetY()[i];
-            }
-            if (yPiM > 0 && yPiP > 0) {
-                double ratio = yPiM / yPiP;
-                double error = ratio * TMath::Sqrt(TMath::Power(gExpPiM->GetErrorY(i) / yPiM, 2) +
-                                                   TMath::Power(gExpPiP->GetErrorY(i) / yPiP, 2));
-                int n = gExp->GetN();
-                gExp->SetPoint(n, y, ratio);
-                gExp->SetPointError(n, 0, error);
-                maxRatio = TMath::Max(maxRatio, ratio + error);
-            }
-        }
-        cout << "pi-/pi+ vs rapidity: " << gExp->GetN() << " experimental points from " << expFileRap->GetName() << endl;
-    }
+    maxRatio = TMath::Max(maxRatio, maxWithError(gExp));
 
     // Primer of the lower panel with the binning of the model histogram: decorate_twopanels takes the x range of the
     // primer from the histogram in bin numbers, with another binning the range would come out wrong
