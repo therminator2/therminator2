@@ -38,7 +38,12 @@ updated when Coulomb defaults there change.
   delete it first.
 - `Integrator::AdjustRadius` tunes the radius to `protons_req` using the mean of 16 integrations per round (one
   integration fluctuates by 2–3 protons). With a flow faster than light needed (`(1+|δ|)·tanh²(H R) ≥ 1`, limit
-  `Model_SR::GetMaxR()`), the program exits with code 3 and a message instead of producing NaN.
+  `Model_SR::GetMaxR()`), the program exits with code 3 and a message instead of producing NaN. `Model_SR::SetR` also
+  sets the volume of the sampled hypercube (before, multiplicities after `AdjustRadius` were scaled by the starting radius
+  over the final one, so the radius came out wrong).
+- `./therm2_srlimit [fomodel/SR.ini] [-H min:max:step] [-delta min:max:step]` prints the largest H for each δ at which
+  `protons_req` is reached below the speed of light (semi-analytic, A = 0), and a map of the H–δ grid. It agrees with
+  `AdjustRadius` within its statistical error.
 
 ## Physics conventions (deliberate, don't "fix")
 
