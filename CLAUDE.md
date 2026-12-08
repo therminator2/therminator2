@@ -72,6 +72,12 @@ updated when Coulomb defaults there change.
    (`*_rapslices.png`: p_T of π⁻ and π⁺, π⁻/π⁺ of m_T) and the π⁻/π⁺ rapidity ratio.
    Reads `<set>/events.root` if merged, otherwise the job directories. Writes only PNGs and `hists2.root` under
    `outName`; input files are opened read-only.
+4. `macro/compareSetups.cc` (from `macro/`: `root -l -b -q 'compareSetups.cc("duration")'`, or `"all"`, optionally
+   with parameter sets `"H225_E0_D4,..."`): productions with different afterburner settings in one figure per parameter
+   set (same figures as the per-set ones of `testDistmt.cc`, lower panels: ratio to a reference production), in
+   `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons (`duration`, `stepsize`,
+   `spectators`) and the directory names of the productions (series `_b`) are in `comparisons()`. The spectra of each
+   production are cached in `<production>/hists/<set>/hists_compare.root` (refilled when `events.root` is newer).
 
 The macros include GSI-only helpers (`/u/harabasz/HistogramTemplate/*.C`, `/u/harabasz/utils/root_utils.h`, HADES
 `hphysicsconstants.h`). To test them elsewhere, run a copy with minimal stand-ins for those functions, or with copies
