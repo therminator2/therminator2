@@ -107,6 +107,13 @@ BIN_HBTFIT  = therm2_hbtfit
 HSRC_HBTFIT = Parser.cxx Configurator.cxx ParticleDB.cxx ParticleType.cxx DecayTable.cxx DecayChannel.cxx Accessibility.cxx Compliance.cxx Messages.cxx Storage.cxx HBTFit.cxx
 SRC_HBTFIT  = $(HSRC_HBTFIT:%=$(DIR_CXX)%) $(BIN_HBTFIT:%=$(DIR_CXX)%.cxx)
 OBJ_HBTFIT  = $(SRC_HBTFIT:$(DIR_CXX)%.cxx=$(DIR_OBJ)%.o)
+# THERM2_SRLIMIT
+BIN_SRLIMIT  = therm2_srlimit
+HSRC_SRLIMIT = Parser.cxx Configurator.cxx ParticleDB.cxx ParticleType.cxx DecayTable.cxx DecayChannel.cxx Messages.cxx \
+   Thermodynamics.cxx Chemistry.cxx Energy.cxx Entropy.cxx Pressure.cxx SoundVelocity.cxx Temperature.cxx Viscosity.cxx \
+   Vector3D.cxx
+SRC_SRLIMIT  = $(HSRC_SRLIMIT:%=$(DIR_CXX)%) $(BIN_SRLIMIT:%=$(DIR_CXX)%.cxx)
+OBJ_SRLIMIT  = $(SRC_SRLIMIT:$(DIR_CXX)%.cxx=$(DIR_OBJ)%.o)
 
 BIN_TEST  = therm2_test
 HSRC_TEST = Accessibility.cxx Compliance.cxx Configurator.cxx Messages.cxx Parser.cxx ParticleDB.cxx ParticleType.cxx DecayTable.cxx DecayChannel.cxx Storage.cxx
@@ -149,13 +156,15 @@ endif
 #################################################################################
 # RULES                                                                         #
 #################################################################################
-all: $(BIN_EVENTS:%=$(DIR_OBJ)%) $(BIN_COULOMB:%=$(DIR_OBJ)%) $(BIN_FEMTO:%=$(DIR_OBJ)%) $(BIN_HBTFIT:%=$(DIR_OBJ)%) $(BIN_TEST:%=$(DIR_OBJ)%)
+all: $(BIN_EVENTS:%=$(DIR_OBJ)%) $(BIN_COULOMB:%=$(DIR_OBJ)%) $(BIN_FEMTO:%=$(DIR_OBJ)%) $(BIN_HBTFIT:%=$(DIR_OBJ)%) $(BIN_SRLIMIT:%=$(DIR_OBJ)%) \
+     $(BIN_TEST:%=$(DIR_OBJ)%)
 	cp $^ $(DIR_MAIN)
 	echo
 	echo "Type \"./therm2_events\" to generate events,"
 	echo "Type \"./therm2_coulomb\" to run Coulomb afterburner,"
 	echo "Type \"./therm2_femto\" to generate two-particle corelation function,"
 	echo "Type \"./therm2_hbtfit\" to fit and extract HBT radii,"
+	echo "Type \"./therm2_srlimit\" to find where the SR model needs a flow faster than light,"
 	echo "Type \"./therm2_test\" to perform a compliance test."
 	echo
 
@@ -172,6 +181,10 @@ $(DIR_OBJ)therm2_femto: $(OBJ_FEMTO)
 	$(LD) $^ -o $@ $(LFLAGS)
 
 $(DIR_OBJ)therm2_hbtfit: $(OBJ_HBTFIT)
+	echo "Linking:   $@ ($(LD))"
+	$(LD) $^ -o $@ $(LFLAGS)
+
+$(DIR_OBJ)therm2_srlimit: $(OBJ_SRLIMIT)
 	echo "Linking:   $@ ($(LD))"
 	$(LD) $^ -o $@ $(LFLAGS)
 
@@ -194,7 +207,7 @@ $(DIR_OBJ)%.o: %.cxx $(DIR_OBJ)%.d
 
 # The dependency files are listed explicitly (not as a pattern), else make would treat a missing one as an
 # intermediate file and not rebuild its object
-DEP_ALL = $(sort $(OBJ_EVENTS:%.o=%.d) $(OBJ_COULOMB:%.o=%.d) $(OBJ_FEMTO:%.o=%.d) $(OBJ_HBTFIT:%.o=%.d) $(OBJ_TEST:%.o=%.d))
+DEP_ALL = $(sort $(OBJ_EVENTS:%.o=%.d) $(OBJ_COULOMB:%.o=%.d) $(OBJ_FEMTO:%.o=%.d) $(OBJ_HBTFIT:%.o=%.d) $(OBJ_SRLIMIT:%.o=%.d) $(OBJ_TEST:%.o=%.d))
 $(DEP_ALL):
 
 -include $(wildcard $(DEP_ALL))
@@ -233,11 +246,13 @@ clean:
 	rm -f $(DIR_OBJ)$(BIN_COULOMB) $(DIR_MAIN)$(BIN_COULOMB)
 	rm -f $(DIR_OBJ)$(BIN_FEMTO)  $(DIR_MAIN)$(BIN_FEMTO)
 	rm -f $(DIR_OBJ)$(BIN_HBTFIT) $(DIR_MAIN)$(BIN_HBTFIT)
+	rm -f $(DIR_OBJ)$(BIN_SRLIMIT) $(DIR_MAIN)$(BIN_SRLIMIT)
 	rm -f $(DIR_OBJ)$(BIN_TEST) $(DIR_MAIN)$(BIN_TEST)
 	echo "*.o, *.so, *.d, *.pcm and binary files removed."
 	rm -f $(DIR_OBJ)$(BIN_EVENTS) $(DIR_MAIN)$(BIN_EVENTS)
 	rm -f $(DIR_OBJ)$(BIN_FEMTO)  $(DIR_MAIN)$(BIN_FEMTO)
 	rm -f $(DIR_OBJ)$(BIN_HBTFIT) $(DIR_MAIN)$(BIN_HBTFIT)
+	rm -f $(DIR_OBJ)$(BIN_SRLIMIT) $(DIR_MAIN)$(BIN_SRLIMIT)
 	echo "*.o and binary files removed."
 
 cleandoc:
