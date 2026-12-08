@@ -49,6 +49,12 @@ updated when Coulomb defaults there change.
   charged spheres of radius `CoulombMinDistance` (1 fm) — this softening fixed particles being accelerated to the speed
   of light in close encounters. Quantities are typed with mp-units. Events with no particle of finite kinematics are
   skipped by the afterburner.
+- Before freeze-out, the field of the primaries comes from straight-line extrapolations (needed for charge
+  conservation; control histograms `hRetSourceKind`, `hExtrapDepth*`). By default the fireball is extrapolated with
+  each particle's own velocity and without a limit. `CoulombExtrapolateWithFlow` uses the SR flow velocity at the
+  freeze-out position instead (flow profile passed from `Model_SR` in `therm2_events.cxx` via `SetFlowProfile`),
+  `CoulombRestBeforeExpansion` keeps the charges at rest before `CoulombExpansionDuration` (fm/c) before their
+  freeze-out. Spectators always use their own velocity.
 
 ## Cluster workflow
 
