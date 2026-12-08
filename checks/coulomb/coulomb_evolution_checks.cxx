@@ -1294,19 +1294,23 @@ int main(int argc, char **argv)
     Info("K. settings of the afterburner from the configuration: defaults, events.ini, events_template, all keys, no keys");
     {
         const std::vector<std::string> tKeys = {"CoulombUseSpectators", "CoulombExtrapolateSpectators", "CoulombExtrapolateFireball",
+                                                "CoulombExtrapolateWithFlow", "CoulombRestBeforeExpansion", "CoulombExpansionDuration",
                                                 "CoulombFindProblem", "CoulombLargeTerm", "CoulombDebugStep", "CoulombDebugEid",
                                                 "CoulombDebugOtherEid", "CoulombSubsteps", "CoulombSubstepAccuracy",
                                                 "CoulombSubstepMax", "CoulombSubstepDistance", "CoulombSiblingMinDistance",
                                                 "CoulombMinDistance"};
         // The former constants, and the defaults of the later settings (sub-steps off, sibling cut-off 1 fm, charges
-        // as spheres of 1 fm)
-        const std::vector<double> tFormerConstants = {1, 1, 1, 1, 1.0, -2, -2, -2, 0, 0.05, 1024, 1.0, 1.0, 1.0};
+        // as spheres of 1 fm, fireball extrapolated with the own velocities and without a limit)
+        const std::vector<double> tFormerConstants = {1, 1, 1, 0, 0, 5.0, 1, 1.0, -2, -2, -2, 0, 0.05, 1024, 1.0, 1.0, 1.0};
         // events.ini and events_template: the same, but with sub-steps switched on
         std::vector<double> tFileSettings = tFormerConstants;
-        tFileSettings[8] = 1;
+        tFileSettings[11] = 1;
         auto tSettings = [](const CoulombAfterburner &aCoulomb) {
             return std::vector<double>{(double)aCoulomb.m_UseSpectators, (double)aCoulomb.m_ExtrapolateSpectators,
-                                       (double)aCoulomb.m_ExtrapolateFireball, (double)aCoulomb.m_FindProblem,
+                                       (double)aCoulomb.m_ExtrapolateFireball, (double)aCoulomb.m_ExtrapolateWithFlow,
+                                       (double)aCoulomb.m_RestBeforeExpansion,
+                                       aCoulomb.m_ExpansionDuration.numerical_value_in(CoulombUnits::fm_c),
+                                       (double)aCoulomb.m_FindProblem,
                                        aCoulomb.m_LargeTerm.numerical_value_in(CoulombUnits::GeV / CoulombUnits::fm),
                                        (double)aCoulomb.m_DebugStep, (double)aCoulomb.m_DebugEid, (double)aCoulomb.m_DebugOtherEid,
                                        (double)aCoulomb.m_Substeps, aCoulomb.m_SubstepAccuracy, (double)aCoulomb.m_SubstepMax,
@@ -1352,7 +1356,7 @@ int main(int argc, char **argv)
             Info("K: no repository directory given, events.ini and events_template not checked");
         }
         {
-            const std::vector<std::string> tValues = {"0", "0", "0", "0", "2.5", "7", "11", "13", "1", "0.02", "64", "0.5", "1.5", "0.7"};
+            const std::vector<std::string> tValues = {"0", "0", "0", "1", "1", "3.5", "0", "2.5", "7", "11", "13", "1", "0.02", "64", "0.5", "1.5", "0.7"};
             Configurator tConfig;
             for (size_t i = 0; i < tKeys.size(); ++i) {
                 Parameter tPar{tKeys[i].c_str(), tValues[i].c_str()};
@@ -1361,7 +1365,7 @@ int main(int argc, char **argv)
             CoulombAfterburner tCoulomb(1, 0.1, 0., nullptr, &tDB);
             tCoulomb.ReadParameters(&tConfig);
             Check("K: settings not taken from a configuration with all keys",
-                  tMismatches("all keys", tSettings(tCoulomb), {0, 0, 0, 0, 2.5, 7, 11, 13, 1, 0.02, 64, 0.5, 1.5, 0.7}), 0, 0, false);
+                  tMismatches("all keys", tSettings(tCoulomb), {0, 0, 0, 1, 1, 3.5, 0, 2.5, 7, 11, 13, 1, 0.02, 64, 0.5, 1.5, 0.7}), 0, 0, false);
         }
         {
             Configurator tConfig;

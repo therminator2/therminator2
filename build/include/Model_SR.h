@@ -45,6 +45,10 @@ class Model_SR
     double GetT0() const { return mT0 * kHbarC; }
     double GetR() const { return mR; }
     double GetProtonsReq() const { return mProtonsReq; }
+    // Parameters of the flow profile: H (GeV), delta and epsilon
+    double GetH() const { return mH; }
+    double GetDelta() const { return mDel; }
+    double GetEpsilon() const { return mEps; }
     void SetR(const double aR) { mR = aR; }
     // Largest radius (GeV^-1) at which the flow velocity stays below c everywhere in the source: along z it is
     // sqrt(1 + delta) tanh(H r), in general sqrt(1 + delta cos(2 theta)) tanh(H r); infinite if it stays below c

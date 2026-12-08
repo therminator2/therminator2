@@ -33,6 +33,9 @@ class CoulombAfterburner : public AbstractAfterburner {
     std::vector<TLorentzVector> GetFourMomenta(Int_t aEid) const;
     // Optional settings from the main configuration (events.ini); keys that are not present keep the defaults
     void ReadParameters(Configurator *aMainConfig);
+    // Flow profile of the Siemens-Rasmussen source (Model_SR): H in GeV, delta, epsilon. Needed for
+    // CoulombExtrapolateWithFlow; without it the fireball is extrapolated with the particles' own velocities.
+    void SetFlowProfile(double aH, double aDelta, double aEpsilon);
 
     // A point of a recorded trajectory and the four-momentum there
     struct SpaceTimePoint {
@@ -88,6 +91,8 @@ class CoulombAfterburner : public AbstractAfterburner {
             CoulombUnits::Vec3<CoulombUnits::Length> &tOtherPos, CoulombUnits::Vec3<CoulombUnits::Speed> &tOtherVel,
             CoulombUnits::Vec3<CoulombUnits::Acceleration> &tOtherAcc, bool debug = false, RetardedSourceInfo *aInfo = nullptr);
     void FillRetardedSourceHists(const RetardedSourceInfo &aInfo, double aWeight);
+    // Flow velocity of the Siemens-Rasmussen source at the position aX (freeze-out hypersurface through aX)
+    CoulombUnits::Vec3<CoulombUnits::Speed> FlowVelocity(const CoulombUnits::Vec3<CoulombUnits::Length> &aX) const;
     // Close pairs: pairs of charged particles whose encounter during the current time step is too short for the step
     // (see FindCloseGroups()). Their mutual force is left out of CalculateTotalForce() and integrated with sub-steps.
     struct CloseGroup {
@@ -228,6 +233,16 @@ class CoulombAfterburner : public AbstractAfterburner {
   bool m_UseSpectators;         // add the spectator nucleons of a Glauber MC event
   bool m_ExtrapolateSpectators; // extrapolate spectators back in time before their creation when needed
   bool m_ExtrapolateFireball;   // extrapolate primary fireball particles back in time before freeze-out when needed
+  bool m_ExtrapolateWithFlow;   // extrapolate the fireball with the flow velocity at the freeze-out position instead
+                                // of the particle's own velocity (needs SetFlowProfile())
+  bool m_RestBeforeExpansion;   // the fireball charges are at rest before the expansion starts, m_ExpansionDuration
+                                // before their freeze-out
+  CoulombUnits::Time m_ExpansionDuration;
+  // Flow profile (SetFlowProfile()): H in GeV, delta, epsilon
+  bool m_HasFlowProfile;
+  double m_FlowH;
+  double m_FlowDelta;
+  double m_FlowEpsilon;
   bool m_FindProblem;           // debugging printouts, and storing of large pair contributions for every step
   CoulombUnits::Force m_LargeTerm; // with m_FindProblem, pair contributions with a Coulomb term larger than this
                                    // are stored, so that a particle getting faster than light can be traced back

@@ -183,6 +183,7 @@ That information can be passed to other programs i.e. ROOT figures or HBT in one
     if (tModel_SR != nullptr) {
       CoulombAfterburner *tCoulomb = new CoulombAfterburner(tCoulombSteps, tCoulombStepSize, tModel_SR->GetR(), nullptr, tPartDB);
       tCoulomb->ReadParameters(sMainConfig);
+      tCoulomb->SetFlowProfile(tModel_SR->GetH(), tModel_SR->GetDelta(), tModel_SR->GetEpsilon());
       tAfterburners->Add(tCoulomb);
     }
   } catch (TString &str) {

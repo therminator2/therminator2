@@ -393,6 +393,35 @@ bool CoulombAfterburner::RetardedSource(std::list<Particle>::iterator &tPartIter
         tOtherPos = tX0 + tIniV * (tTimePreFreeze - tZeroTime);
         tOtherVel = tIniV;
         tOtherAcc = Vec3<Acceleration>();
+        if (tTimePreFreeze >= tZeroTime || tOtherIsSpectator || !(m_ExtrapolateWithFlow || m_RestBeforeExpansion)) {
+            return true;
+        }
+        // Fireball particle before freeze-out with a modified extrapolation. As the extrapolated trajectory is timelike
+        // and passes through the freeze-out point, which is outside the past light cone (the crossing with the line
+        // above is before freeze-out), the crossing is before freeze-out with any velocity of the extrapolation.
+        // With m_ExtrapolateWithFlow the charge moves with the flow velocity at its freeze-out position: thermal
+        // motion inside a fluid element does not move the charge of the fluid.
+        const Vec3<Speed> tExtrapV = m_ExtrapolateWithFlow ? FlowVelocity(tX0) : tIniV;
+        Time tTimeRet = tTimePreFreeze;
+        if (m_ExtrapolateWithFlow) {
+            tTimeRet = NearestPreFreezeoutIntervalTime(tX0, tExtrapV, tPos, tZeroTime, tTime);
+            if (!IsFinite(tTimeRet)) {
+                tInfo.kind = kRetNone;
+                return false;
+            }
+        }
+        tOtherPos = tX0 + tExtrapV * (tTimeRet - tZeroTime);
+        tOtherVel = tExtrapV;
+        // With m_RestBeforeExpansion the charge is at rest at its position at the start of the expansion,
+        // m_ExpansionDuration before freeze-out: the crossing is then before that start, at the distance from there
+        const Time tStartTime = tZeroTime - m_ExpansionDuration;
+        if (m_RestBeforeExpansion && tTimeRet < tStartTime) {
+            const Vec3<Length> tStartPos = tX0 + tExtrapV * (tStartTime - tZeroTime);
+            tTimeRet = tTime - Mag(Vec3<Length>(tPos - tStartPos)) / c;
+            tOtherPos = tStartPos;
+            tOtherVel = Vec3<Speed>();
+        }
+        tInfo.depth = tZeroTime - tTimeRet;
     } else {
         // The crossing is between points tZeroI-1 and tZeroI of the trajectory. A non-negative interval at tBestI
         // means tBestI is before the crossing. tZeroI >= 1, because tBestI == 0 with a negative interval was handled above.
@@ -445,6 +474,8 @@ CoulombAfterburner::CoulombAfterburner(int aSteps, double aStepSize, Double_t aR
     : m_nSteps(aSteps), m_StepSize(aStepSize * fm_c), mR(aR), mEventSaver(aEventSaver), m_hNpartImpB(nullptr), m_hRetSourceKind(nullptr), m_hExtrapDepthFireball(nullptr),
       m_hExtrapDepthSpectators(nullptr), m_h2ExtrapDepthFireball(nullptr), mKeepTrajectories(false),
       m_UseSpectators(true), m_ExtrapolateSpectators(true), m_ExtrapolateFireball(true),
+      m_ExtrapolateWithFlow(false), m_RestBeforeExpansion(false), m_ExpansionDuration(5.0 * fm_c),
+      m_HasFlowProfile(false), m_FlowH(0.), m_FlowDelta(0.), m_FlowEpsilon(0.),
       m_FindProblem(true), m_LargeTerm(1.0 * GeV / fm), m_DebugStep(-2), m_DebugEid(-2), m_DebugOtherEid(-2),
       m_Substeps(false), m_SubstepAccuracy(0.05), m_SubstepMax(1024), m_SubstepDistance(1.0 * fm),
       m_SiblingMinDistance(1.0 * fm), m_MinDistance(1.0 * fm)
@@ -485,6 +516,15 @@ void CoulombAfterburner::ReadParameters(Configurator *aMainConfig)
     if (aMainConfig->HasParameter("CoulombExtrapolateFireball")) {
         m_ExtrapolateFireball = aMainConfig->GetParameter("CoulombExtrapolateFireball").Atoi() != 0;
     }
+    if (aMainConfig->HasParameter("CoulombExtrapolateWithFlow")) {
+        m_ExtrapolateWithFlow = aMainConfig->GetParameter("CoulombExtrapolateWithFlow").Atoi() != 0;
+    }
+    if (aMainConfig->HasParameter("CoulombRestBeforeExpansion")) {
+        m_RestBeforeExpansion = aMainConfig->GetParameter("CoulombRestBeforeExpansion").Atoi() != 0;
+    }
+    if (aMainConfig->HasParameter("CoulombExpansionDuration")) {
+        m_ExpansionDuration = TMath::Max(0., aMainConfig->GetParameter("CoulombExpansionDuration").Atof()) * fm_c;
+    }
     if (aMainConfig->HasParameter("CoulombFindProblem")) {
         m_FindProblem = aMainConfig->GetParameter("CoulombFindProblem").Atoi() != 0;
     }
@@ -519,7 +559,38 @@ void CoulombAfterburner::ReadParameters(Configurator *aMainConfig)
         m_MinDistance = aMainConfig->GetParameter("CoulombMinDistance").Atof() * fm;
     }
 }
+void CoulombAfterburner::SetFlowProfile(double aH, double aDelta, double aEpsilon)
+{
+    m_HasFlowProfile = true;
+    m_FlowH = aH;
+    m_FlowDelta = aDelta;
+    m_FlowEpsilon = aEpsilon;
+}
+
+// Siemens-Rasmussen flow: at x = R (sqrt(1-eps) sin(theta) cos(phi), sqrt(1-eps) sin(theta) sin(phi),
+// sqrt(1+eps) cos(theta)) the velocity is tanh(H R) (sqrt(1-del) sin(theta) cos(phi), sqrt(1-del) sin(theta) sin(phi),
+// sqrt(1+del) cos(theta)) c, as in Model_SR::GetIntegrand
+Vec3<Speed> CoulombAfterburner::FlowVelocity(const Vec3<Length> &aX) const
+{
+    const double tX = aX.x.numerical_value_in(inverse_gev_length);
+    const double tY = aX.y.numerical_value_in(inverse_gev_length);
+    const double tZ = aX.z.numerical_value_in(inverse_gev_length);
+    const double tR = TMath::Sqrt((tX * tX + tY * tY) / (1 - m_FlowEpsilon) + tZ * tZ / (1 + m_FlowEpsilon));
+    if (tR == 0) {
+        return Vec3<Speed>();
+    }
+    const double tVR = TMath::TanH(m_FlowH * tR) / tR;
+    const double tT = tVR * TMath::Sqrt((1 - m_FlowDelta) / (1 - m_FlowEpsilon));
+    const double tL = tVR * TMath::Sqrt((1 + m_FlowDelta) / (1 + m_FlowEpsilon));
+    return Vec3<Speed>(tT * tX * c, tT * tY * c, tL * tZ * c);
+}
+
 void CoulombAfterburner::Init() {
+    if (m_ExtrapolateWithFlow && !m_HasFlowProfile) {
+        cout << "<CoulombAfterburner::Init>\tCoulombExtrapolateWithFlow = 1 without a flow profile (no Model_SR): "
+             << "the fireball is extrapolated with the particles' own velocities" << endl;
+        m_ExtrapolateWithFlow = false;
+    }
     // The time axes of the control histograms are in GeV^-1
     const double tTimeRange = (m_nSteps * m_StepSize).numerical_value_in(inverse_gev_time);
     m_fileHistOut = new TFile("controlHists.root","recreate");
