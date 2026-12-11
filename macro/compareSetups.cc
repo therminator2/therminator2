@@ -1,10 +1,10 @@
 // Comparison of productions with different settings of the Coulomb afterburner (duration of the simulation, length
-// of the time step, spectators), for the same parameter sets of the model. For each comparison and parameter set, in
-// <kCompareOut>/<comparison>/<set>/, the figures of createParamPlots in testDistmt.cc with all productions in each panel:
-// p_T spectra of pi- and pi+ and the ratio pi-/pi+ of the m_T spectra with one column per rapidity slice, and the ratio
-// pi-/pi+ of the rapidity distributions. Upper panels: the productions and the data, lower panels: each production
-// divided by the reference one of the comparison, with its statistical error (the band at 1 is the error of the
-// reference).
+// of the time step, spectators, extrapolation of the fireball before freeze-out), for the same parameter sets of the
+// model. For each comparison and parameter set, in <kCompareOut>/<comparison>/<set>/, the figures of createParamPlots
+// in testDistmt.cc with all productions in each panel: p_T spectra of pi- and pi+ and the ratio pi-/pi+ of the m_T
+// spectra with one column per rapidity slice, and the ratio pi-/pi+ of the rapidity distributions. Upper panels: the
+// productions and the data, lower panels: each production divided by the reference one of the comparison, with its
+// statistical error (the band at 1 is the error of the reference).
 //
 // Run from macro/, where the experimental data files are (see CLAUDE.md):
 //   root -l -b -q 'compareSetups.cc("duration")'               one comparison, all parameter sets of its reference
@@ -39,13 +39,15 @@ struct Comparison {
     TString refLabel;
 };
 
-// Directory of a production of the series _b with aSteps time steps of the length aStepTag (as in the directory
-// names: 005 = 0.05 fm/c, 01 = 0.1, 02 = 0.2, 10 = 1.0) and spectators aSpecTag
-TString setupDir(int aSteps, TString aStepTag, TString aSpecTag = "useExtrapSpec")
+// Directory of a production of the series aSeries with aSteps time steps of the length aStepTag (as in the directory
+// names: 005 = 0.05 fm/c, 01 = 0.1, 02 = 0.2, 10 = 1.0), extrapolation of the fireball aExtrapTag and spectators
+// aSpecTag
+TString setupDir(int aSteps, TString aStepTag, TString aSpecTag = "useExtrapSpec",
+                 TString aExtrapTag = "exptrapFireball", TString aSeries = "b")
 {
-    return Form("%s/HubbDeltCaseB_%isteps%s_protons_req_110.9_histsHamiltonian_exptrapFireball_%s"
-                "_interpolationLightCone_fixes_substeps_smoothed_Tf30_b",
-                kBaseDir.Data(), aSteps, aStepTag.Data(), aSpecTag.Data());
+    return Form("%s/HubbDeltCaseB_%isteps%s_protons_req_110.9_histsHamiltonian_%s_%s"
+                "_interpolationLightCone_fixes_substeps_smoothed_Tf30_%s",
+                kBaseDir.Data(), aSteps, aStepTag.Data(), aExtrapTag.Data(), aSpecTag.Data(), aSeries.Data());
 }
 
 std::vector<Comparison> comparisons()
@@ -73,6 +75,16 @@ std::vector<Comparison> comparisons()
          {noEM,
           {"With spectators", setupDir(1000, "01")},
           {"Without spectators", setupDir(1000, "01", "noSpec")}},
+         0, "no EM"},
+        // Extrapolation of the fireball before freeze-out (series _e, after the fix of the hypercube volume in
+        // Model_SR::SetR, so with its own production without EM interaction), with 1000 steps of 0.1 fm/c
+        {"extrapolation",
+         {{"No EM interaction", setupDir(0, "01", "useExtrapSpec", "exptrapFireball", "e")},
+          {"Own velocity", setupDir(1000, "01", "useExtrapSpec", "exptrapFireball", "e")},
+          {"Own velocity, no spectators", setupDir(1000, "01", "nopSpec", "exptrapFireball", "e")},
+          {"Flow velocity", setupDir(1000, "01", "useExtrapSpec", "exptrapFireballFlow", "e")},
+          {"Flow, rest before expansion",
+           setupDir(1000, "01", "useExtrapSpec", "exptrapFireballFlowRestBefore", "e")}},
          0, "no EM"},
     };
 }
