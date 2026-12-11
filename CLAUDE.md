@@ -81,7 +81,8 @@ updated when Coulomb defaults there change.
    with parameter sets `"H225_E0_D4,..."`): productions with different afterburner settings in one figure per parameter
    set (same figures as the per-set ones of `testDistmt.cc`, lower panels: ratio to a reference production), in
    `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons (`duration`, `stepsize`,
-   `spectators`) and the directory names of the productions (series `_b`) are in `comparisons()`. The spectra of each
+   `spectators`: series `_b`; `extrapolation`: series `_e`, after the `SetR` fix, with its own production without EM
+   interaction) and the directory names of the productions are in `comparisons()`. The spectra of each
    production are cached in `<production>/hists/<set>/hists_compare.root` (refilled when `events.root` is newer).
 
 The macros include GSI-only helpers (`/u/harabasz/HistogramTemplate/*.C`, `/u/harabasz/utils/root_utils.h`, HADES
