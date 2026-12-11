@@ -148,7 +148,7 @@ CoulombExtrapolateFireball = 1
 # thermal motion inside a fluid element does not move it. Only with the
 # SR model, which defines the flow profile.
 # default:	0
-CoulombExtrapolateWithFlow = 0
+CoulombExtrapolateWithFlow = 1
 
 # Keep the charges of primary fireball particles at rest before the
 # expansion starts, CoulombExpansionDuration (fm/c) before their freeze-out
@@ -156,7 +156,7 @@ CoulombExtrapolateWithFlow = 0
 # extrapolated fireball collapses to a point after about 1/H with the flow
 # velocity, and grows again with the own velocities.
 # default:	0
-CoulombRestBeforeExpansion = 0
+CoulombRestBeforeExpansion = 1
 # default:	5.0
 CoulombExpansionDuration = 5.0
 
