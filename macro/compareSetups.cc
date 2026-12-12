@@ -3,8 +3,9 @@
 // model. For each comparison and parameter set, in <kCompareOut>/<comparison>/<set>/, the figures of createParamPlots
 // in testDistmt.cc with all productions in each panel: p_T spectra of pi- and pi+ and the ratio pi-/pi+ of the m_T
 // spectra with one column per rapidity slice, and the ratio pi-/pi+ of the rapidity distributions. Upper panels: the
-// productions and the data, lower panels: each production divided by the reference one of the comparison, with its
-// statistical error (the band at 1 is the error of the reference).
+// productions (lines) and the data, lower panels: the data divided by each production (markers in the colour of the
+// production, shifted sideways a little so that they do not hide each other), with the errors of the data and of the
+// production added in quadrature.
 //
 // Run from macro/, where the experimental data files are (see CLAUDE.md):
 //   root -l -b -q 'compareSetups.cc("duration")'               one comparison, all parameter sets of its reference
@@ -30,20 +31,18 @@ struct Setup {
     TString dir;
 };
 
-// A comparison: name (argument of compareSetups and subdirectory of the figures), productions, index of the reference
-// production (denominator of the lower panels) and its short label for the title of the lower panels
+// A comparison: name (argument of compareSetups and subdirectory of the figures), productions and index of the
+// reference production (its parameter sets are the ones drawn when no sets are given)
 struct Comparison {
     TString name;
     std::vector<Setup> setups;
     int reference;
-    TString refLabel;
 };
 
-// Directory of a production of the series aSeries with aSteps time steps of the length aStepTag (as in the directory
-// names: 005 = 0.05 fm/c, 01 = 0.1, 02 = 0.2, 10 = 1.0), extrapolation of the fireball aExtrapTag and spectators
-// aSpecTag
-TString setupDir(int aSteps, TString aStepTag, TString aSpecTag = "useExtrapSpec",
-                 TString aExtrapTag = "exptrapFireball", TString aSeries = "b")
+// Directory of a production, with its parts in the order of the directory name: aSteps time steps of the length
+// aStepTag (005 = 0.05 fm/c, 01 = 0.1, 02 = 0.2, 10 = 1.0), extrapolation of the fireball aExtrapTag, spectators
+// aSpecTag and series aSeries
+TString setupDir(int aSteps, TString aStepTag, TString aExtrapTag, TString aSpecTag, TString aSeries)
 {
     return Form("%s/HubbDeltCaseB_%isteps%s_protons_req_110.9_histsHamiltonian_%s_%s"
                 "_interpolationLightCone_fixes_substeps_smoothed_Tf30_%s",
@@ -52,40 +51,41 @@ TString setupDir(int aSteps, TString aStepTag, TString aSpecTag = "useExtrapSpec
 
 std::vector<Comparison> comparisons()
 {
-    const Setup noEM{"No EM interaction", setupDir(0, "01")};
+    const Setup noEM{"No EM interaction", setupDir(0, "01", "exptrapFireball", "useExtrapSpec", "b")};
     return {
         // Duration of the simulation, with steps of 0.1 fm/c
         {"duration",
          {noEM,
-          {"100 steps (10 fm/#it{c})", setupDir(100, "01")},
-          {"500 steps (50 fm/#it{c})", setupDir(500, "01")},
-          {"1000 steps (100 fm/#it{c})", setupDir(1000, "01")},
-          {"2000 steps (200 fm/#it{c})", setupDir(2000, "01")}},
-         0, "no EM"},
+          {"100 steps (10 fm/#it{c})", setupDir(100, "01", "exptrapFireball", "useExtrapSpec", "b")},
+          {"500 steps (50 fm/#it{c})", setupDir(500, "01", "exptrapFireball", "useExtrapSpec", "b")},
+          {"1000 steps (100 fm/#it{c})", setupDir(1000, "01", "exptrapFireball", "useExtrapSpec", "b")},
+          {"2000 steps (200 fm/#it{c})", setupDir(2000, "01", "exptrapFireball", "useExtrapSpec", "b")}},
+         0},
         // Length of the time step, with the same duration of 100 fm/c
         {"stepsize",
          {noEM,
-          {"2000 #times 0.05 fm/#it{c}", setupDir(2000, "005")},
-          {"1000 #times 0.1 fm/#it{c}", setupDir(1000, "01")},
-          {"500 #times 0.2 fm/#it{c}", setupDir(500, "02")},
-          {"100 #times 1.0 fm/#it{c}", setupDir(100, "10")}},
-         1, "0.05 fm/#it{c}"},
+          {"2000 #times 0.05 fm/#it{c}", setupDir(2000, "005", "exptrapFireball", "useExtrapSpec", "b")},
+          {"1000 #times 0.1 fm/#it{c}", setupDir(1000, "01", "exptrapFireball", "useExtrapSpec", "b")},
+          {"500 #times 0.2 fm/#it{c}", setupDir(500, "02", "exptrapFireball", "useExtrapSpec", "b")},
+          {"100 #times 1.0 fm/#it{c}", setupDir(100, "10", "exptrapFireball", "useExtrapSpec", "b")}},
+         1},
         // Spectators, with 1000 steps of 0.1 fm/c
         {"spectators",
          {noEM,
-          {"With spectators", setupDir(1000, "01")},
-          {"Without spectators", setupDir(1000, "01", "noSpec")}},
-         0, "no EM"},
+          {"With spectators", setupDir(1000, "01", "exptrapFireball", "useExtrapSpec", "b")},
+          {"Without spectators", setupDir(1000, "01", "exptrapFireball", "noSpec", "b")}},
+         0},
         // Extrapolation of the fireball before freeze-out (series _e, after the fix of the hypercube volume in
-        // Model_SR::SetR, so with its own production without EM interaction), with 1000 steps of 0.1 fm/c
+        // Model_SR::SetR), with 1000 steps of 0.1 fm/c. The production without EM interaction is for now the one of
+        // the series _d, the only one there is.
         {"extrapolation",
-         {{"No EM interaction", setupDir(0, "01", "useExtrapSpec", "exptrapFireball", "e")},
-          {"Own velocity", setupDir(1000, "01", "useExtrapSpec", "exptrapFireball", "e")},
-          {"Own velocity, no spectators", setupDir(1000, "01", "nopSpec", "exptrapFireball", "e")},
-          {"Flow velocity", setupDir(1000, "01", "useExtrapSpec", "exptrapFireballFlow", "e")},
+         {{"No EM interaction", setupDir(0, "01", "exptrapFireball", "useExtrapSpec", "d")},
+          {"Own velocity", setupDir(1000, "01", "exptrapFireball", "useExtrapSpec", "e")},
+          {"Own velocity, no spectators", setupDir(1000, "01", "exptrapFireball", "nopSpec", "e")},
+          {"Flow velocity", setupDir(1000, "01", "exptrapFireballFlow", "useExtrapSpec", "e")},
           {"Flow, rest before expansion",
-           setupDir(1000, "01", "useExtrapSpec", "exptrapFireballFlowRestBefore", "e")}},
-         0, "no EM"},
+           setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")}},
+         1},
     };
 }
 
@@ -301,17 +301,58 @@ struct FigureStyle {
     bool ratioLayout; // labels as in make_ratio_figure (column label and particle on the right), else as in make_figure
 };
 
-// Ratio of a curve to the reference curve with the statistical error of the curve, in [xmin, xmax] where both are
-// filled and the error is below 50%
-TGraphErrors *ratioGraph(TH1D *h, TH1D *ref, double xmin, double xmax)
+// Points of the data (TH1 or TGraph) in [xmin, xmax] with a positive value: x, y and the error of y
+struct DataPoint {
+    double x, y, ey;
+};
+std::vector<DataPoint> dataPoints(TObject *data, double xmin, double xmax)
+{
+    std::vector<DataPoint> points;
+    if (auto *hd = dynamic_cast<TH1 *>(data)) {
+        for (int i = 1; i <= hd->GetNbinsX(); ++i) {
+            points.push_back({hd->GetBinCenter(i), hd->GetBinContent(i), hd->GetBinError(i)});
+        }
+    } else if (auto *gd = dynamic_cast<TGraph *>(data)) {
+        for (int i = 0; i < gd->GetN(); ++i) {
+            points.push_back({gd->GetX()[i], gd->GetY()[i], TMath::Max(0., gd->GetErrorY(i))});
+        }
+    }
+    // no std::erase_if: ROOT at GSI is built with C++17
+    points.erase(std::remove_if(points.begin(), points.end(),
+                                [&](const DataPoint &p) { return p.x < xmin || p.x > xmax || !(p.y > 0); }),
+                 points.end());
+    return points;
+}
+
+// Ratio of the data to a production at the points of the data, with the production interpolated linearly between
+// its bin centres (as the curve is drawn) and the errors of both added in quadrature; points where one of the two bins
+// of the interpolation is empty or the error of the interpolated production exceeds 50% are left out. The points are shifted by aShift times the distance to the
+// nearest neighbouring point of the data, so that the markers of the productions do not hide each other.
+TGraphErrors *dataRatioGraph(const std::vector<DataPoint> &points, TH1D *h, double aShift)
 {
     TGraphErrors *g = new TGraphErrors();
-    for (int i = h->FindBin(xmin + 1e-9); i <= h->FindBin(xmax - 1e-9); ++i) {
-        double y = h->GetBinContent(i), r = ref->GetBinContent(i);
-        if (y <= 0 || r <= 0 || h->GetBinError(i) > 0.5 * y) continue;
-        int n = g->GetN();
-        g->SetPoint(n, h->GetBinCenter(i), y / r);
-        g->SetPointError(n, 0, h->GetBinError(i) / r);
+    const TAxis *axis = h->GetXaxis();
+    for (size_t i = 0; i < points.size(); ++i) {
+        const DataPoint &p = points[i];
+        if (p.x < axis->GetBinCenter(1) || p.x >= axis->GetBinCenter(h->GetNbinsX())) continue;
+        int b = axis->FindFixBin(p.x);
+        if (p.x < axis->GetBinCenter(b)) --b;
+        const double c0 = h->GetBinContent(b), c1 = h->GetBinContent(b + 1);
+        if (!(c0 > 0) || !(c1 > 0)) continue;
+        const double w1 = (p.x - axis->GetBinCenter(b)) / (axis->GetBinCenter(b + 1) - axis->GetBinCenter(b));
+        const double m = (1 - w1) * c0 + w1 * c1;
+        const double em = TMath::Sqrt(TMath::Power((1 - w1) * h->GetBinError(b), 2) + TMath::Power(w1 * h->GetBinError(b + 1), 2));
+        if (em > 0.5 * m) continue;
+        double spacing = axis->GetBinWidth(1);
+        if (points.size() > 1) {
+            spacing = TMath::Infinity();
+            if (i > 0) spacing = TMath::Min(spacing, p.x - points[i - 1].x);
+            if (i + 1 < points.size()) spacing = TMath::Min(spacing, points[i + 1].x - p.x);
+        }
+        const double r = p.y / m;
+        const int n = g->GetN();
+        g->SetPoint(n, p.x + aShift * spacing, r);
+        g->SetPointError(n, 0, r * TMath::Sqrt(TMath::Power(p.ey / p.y, 2) + TMath::Power(em / m, 2)));
     }
     return g;
 }
@@ -320,7 +361,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
                           const FigureStyle &style, const TString &strParam, const TString &fileName)
 {
     const int nx = columns.size();
-    const int ref = comparison.reference;
+    const int np = present.size();
 
     // Common ranges of the columns, from the bins and points with statistical errors below 25% (all of them if there
     // are none): upper panels from 0 to above the highest curve or data point, lower panels around the ratios and 1
@@ -339,8 +380,13 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         if (auto *hd = dynamic_cast<TH1 *>(col.data)) ymax = TMath::Max(ymax, maxWithError(hd));
         if (auto *gd = dynamic_cast<TGraph *>(col.data)) ymax = TMath::Max(ymax, maxWithError(gd));
         ratios[ix].assign(comparison.setups.size(), nullptr);
-        for (int s : present) {
-            TGraphErrors *g = ratioGraph(col.curves[s], col.curves[ref], style.xmin, style.xmax);
+        if (col.data == nullptr) continue;
+        const std::vector<DataPoint> points = dataPoints(col.data, style.xmin, style.xmax);
+        for (int ip = 0; ip < np; ++ip) {
+            const int s = present[ip];
+            // markers of the productions spread over 40% of the distance between the points of the data
+            const double shift = np > 1 ? 0.4 * (ip - 0.5 * (np - 1)) / (np - 1) : 0.;
+            TGraphErrors *g = dataRatioGraph(points, col.curves[s], shift);
             ratios[ix][s] = g;
             for (int i = 0; i < g->GetN(); ++i) {
                 all.push_back(g->GetY()[i]);
@@ -371,7 +417,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         first->GetXaxis()->SetRangeUser(style.xmin, style.xmax);
         primer->GetXaxis()->SetRangeUser(style.xmin, style.xmax);
         vector<TVirtualPad *> pads = decorate_twopanels(first, primer, "hist c", style.xtitle, style.ytitle,
-                                                        "Ratio to " + comparison.refLabel, false, 1, 0, 1001,
+                                                        "HADES / model", false, 1, 0, 1001,
                                                         -1e8, -1e8, 0.1); // margins as in figure_distmt2
         primer->GetYaxis()->SetNdivisions(505);
         first->SetMaximum(style.headroom * ymax);
@@ -421,15 +467,19 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         }
 
         pads[2]->cd();
+        TLine *one = new TLine(style.xmin, 1, style.xmax, 1);
+        one->SetLineStyle(2);
+        one->SetLineColor(kGray + 2);
+        one->Draw();
         for (int s : present) {
             TGraphErrors *g = ratios[ix][s];
-            if (g->GetN() == 0) continue;
+            if (g == nullptr || g->GetN() == 0) continue;
             const Int_t color = kSetupColors[s % kNSetupColors];
-            g->SetFillColorAlpha(color, 0.25);
+            g->SetMarkerStyle(20);
+            g->SetMarkerSize(0.8);
+            g->SetMarkerColor(color);
             g->SetLineColor(color);
-            g->SetLineWidth(LINE_WIDTH);
-            g->Draw("3");
-            g->Draw("lx");
+            g->Draw("p same");
         }
 
         c->cd(); // drawColumn draws the pads into the current pad
@@ -455,9 +505,8 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
         hists[s] = setupHists(setup.dir, set, setsOfSetups[s].at(set), Form("%s_%s_%zu", comparison.name.Data(), set.Data(), s));
         if (hists[s].events > 0) present.push_back(s);
     }
-    if (std::find(present.begin(), present.end(), comparison.reference) == present.end()) {
-        cout << "WARNING: " << comparison.name << ", " << set << ": no events of the reference \""
-             << comparison.setups[comparison.reference].label << "\", no figures" << endl;
+    if (present.empty()) {
+        cout << "WARNING: " << comparison.name << ", " << set << ": no events in any production, no figures" << endl;
         return;
     }
 
