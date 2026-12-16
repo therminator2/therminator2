@@ -80,7 +80,8 @@ updated when Coulomb defaults there change.
 4. `macro/compareSetups.cc` (from `macro/`: `root -l -b -q 'compareSetups.cc("duration")'`, or `"all"`, optionally
    with parameter sets `"H225_E0_D4,..."`): productions with different afterburner settings in one figure per parameter
    set (same figures as the per-set ones of `testDistmt.cc`, lower panels: HADES / model for each production, markers
-   in the colour of its curve), in `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons
+   in the colour of its curve; p_T spectra also without data and lower panels, `*_nodata.png`), in
+   `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons
    (`duration`, `stepsize`, `spectators`: series `_b`; `extrapolation`: series `_e`, after the `SetR` fix, with the
    production without EM interaction of series `_d` for now) and the directory names of the productions (`setupDir`,
    all parts explicit) are in `comparisons()`. The spectra of each
