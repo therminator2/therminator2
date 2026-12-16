@@ -5,7 +5,7 @@
 // spectra with one column per rapidity slice, and the ratio pi-/pi+ of the rapidity distributions. Upper panels: the
 // productions (lines) and the data, lower panels: the data divided by each production (markers in the colour of the
 // production, shifted sideways a little so that they do not hide each other), with the errors of the data and of the
-// production added in quadrature.
+// production added in quadrature. The p_T spectra also without the data and the lower panels (*_nodata.png).
 //
 // Run from macro/, where the experimental data files are (see CLAUDE.md):
 //   root -l -b -q 'compareSetups.cc("duration")'               one comparison, all parameter sets of its reference
@@ -357,8 +357,11 @@ TGraphErrors *dataRatioGraph(const std::vector<DataPoint> &points, TH1D *h, doub
     return g;
 }
 
+// aWithRatio: with the lower panels (HADES / model); without them, the upper panels alone, with the x axis below them
+// and the frames, labels and texts of the same size as in the figures with the lower panels
 void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &present, const std::vector<Column> &columns,
-                          const FigureStyle &style, const TString &strParam, const TString &fileName)
+                          const FigureStyle &style, const TString &strParam, const TString &fileName,
+                          bool aWithRatio = true)
 {
     const int nx = columns.size();
     const int np = present.size();
@@ -404,10 +407,20 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
     rlo = TMath::Max(0., rlo - 0.15 * span);
     rhi += 0.15 * span;
 
+    // Without the lower panels the upper pad fills a lower canvas: kUpHeight is the height of the upper pad of
+    // decorate_twopanels in pixels (fraction 0.62625 of 500), kHeightAlone the height of the canvas without the lower
+    // panels. Text sizes, relative to the pad height, are scaled by textScale, and the vertical positions (NDC of the
+    // pad) are mapped by yPos so that they keep their place relative to the frame.
+    const double kUpHeight = 500 * 0.62625, kHeightAlone = 380;
+    const double kTopMargin = 0.074, kTopAlone = kTopMargin * kUpHeight / kHeightAlone;
+    const double kBottomAlone = 1 - kTopAlone - (1 - kTopMargin) * kUpHeight / kHeightAlone;
+    const double textScale = aWithRatio ? 1. : kUpHeight / kHeightAlone;
+    auto yPos = [&](double y) { return aWithRatio ? y : kBottomAlone + y * textScale; };
+
     // A single column is wider, with room for the legend and the parameters above the curves (the texts keep their
     // size, which is relative to the height of the pads)
     TCanvas *c = new TCanvas(Form("compare_%s_%s", comparison.name.Data(), gSystem->BaseName(fileName)), "", 0, 0,
-                             nx > 1 ? 375 * nx : 600, 500);
+                             nx > 1 ? 375 * nx : 600, aWithRatio ? 500 : kHeightAlone);
     for (int ix = 0; ix < nx; ++ix) {
         const Column &col = columns[ix];
         TH1D *first = col.curves[present[0]];
@@ -424,6 +437,15 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         first->SetMinimum(0);
         first->GetYaxis()->ChangeLabelByValue(0., -1, -1, 31); // above the lower edge, not cut by the lower panel
         if (!style.ratioLayout) first->GetYaxis()->SetTitleOffset(1.6); // as the p_T spectra of make_figure
+        if (!aWithRatio) {
+            pads[1]->SetPad(0, 0, 1, 1);
+            pads[1]->SetTopMargin(kTopAlone);
+            pads[1]->SetBottomMargin(kBottomAlone);
+            for (TAxis *axis : {first->GetXaxis(), first->GetYaxis()}) {
+                axis->SetLabelSize(0.06 * textScale);
+                axis->SetTitleSize(0.07 * textScale);
+            }
+        }
 
         pads[1]->cd();
         for (int s : present) {
@@ -438,32 +460,39 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
             col.data->Draw("p same");
         }
         if (style.ratioLayout) {
-            setOPT_text2(style.particle.Data(), 0.7, 0.4761821, 0.9, 0.656007, kBlack, 0.1);
-            setOPT_text2(col.label.Data(), 0.7, 0.85, 0.9, 0.95, 9, 0.039);
+            setOPT_text2(style.particle.Data(), 0.7, yPos(0.4761821), 0.9, yPos(0.656007), kBlack, 0.1 * textScale);
+            setOPT_text2(col.label.Data(), 0.7, yPos(0.85), 0.9, yPos(0.95), 9, 0.039 * textScale);
         } else {
-            setOPT_text2(style.particle.Data(), 0.8, 0.4761821, 0.9, 0.656007, kBlack, 0.1);
-            setOPT_text2(col.label.Data(), 0.25, 0.85, 0.45, 0.95, 9, 0.039);
+            setOPT_text2(style.particle.Data(), 0.8, yPos(0.4761821), 0.9, yPos(0.656007), kBlack, 0.1 * textScale);
+            setOPT_text2(col.label.Data(), 0.25, yPos(0.85), 0.45, yPos(0.95), 9, 0.039 * textScale);
         }
         // Parameters in the first column, legend in the second one (in the first one if it is the only one)
         if (ix == 0) {
             if (nx > 1) {
-                setOPT_text2(strParam, 0.6, 0.6, 0.7, 0.7, kBlack, 0.035);
+                setOPT_text2(strParam, 0.6, yPos(0.6), 0.7, yPos(0.7), kBlack, 0.035 * textScale);
             } else {
-                setOPT_text2(strParam, 0.62, 0.72, 0.72, 0.82, kBlack, 0.035);
+                setOPT_text2(strParam, 0.62, yPos(0.72), 0.72, yPos(0.82), kBlack, 0.035 * textScale);
             }
         }
         if (ix == TMath::Min(1, nx - 1)) {
             const int n = present.size() + (col.data != nullptr ? 1 : 0);
             const double y2 = nx > 1 ? 0.84 : 0.83;
             const double x1 = nx > 1 ? 0.5 : 0.27;
-            TLegend *legend = new TLegend(x1, y2 - 0.055 * n, x1 + 0.35, y2, "", "brNDC");
+            TLegend *legend = new TLegend(x1, yPos(y2 - 0.055 * n), x1 + 0.35, yPos(y2), "", "brNDC");
             legend->SetBorderSize(0);
             legend->SetFillStyle(0);
             legend->SetTextFont(42);
-            legend->SetTextSize(0.035);
+            legend->SetTextSize(0.035 * textScale);
             for (int s : present) legend->AddEntry(col.curves[s], comparison.setups[s].label, "l");
             if (col.data != nullptr) legend->AddEntry(col.data, "HADES", "p");
             legend->Draw();
+        }
+
+        if (!aWithRatio) {
+            c->cd();
+            pads[1]->SetPad(1.0 * ix / nx, 0, 1.0 * (ix + 1) / nx, 1);
+            pads[1]->Draw();
+            continue;
         }
 
         pads[2]->cd();
@@ -540,6 +569,10 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
                           partNames[k], PtMin, PtMax, 1.25, false};
         drawComparisonFigure(comparison, present, columns, style, strParam,
                              outDir + "/pid" + kPionTxt[k] + "_pt_rapslices.png");
+        // the same without the data and the lower panels
+        for (Column &col : columns) col.data = nullptr;
+        drawComparisonFigure(comparison, present, columns, style, strParam,
+                             outDir + "/pid" + kPionTxt[k] + "_pt_rapslices_nodata.png", false);
     }
 
     // Ratio pi-/pi+ of the m_T spectra
