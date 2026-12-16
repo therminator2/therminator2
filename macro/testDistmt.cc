@@ -155,11 +155,12 @@ void testDistmt(char paramsCase = 'b')
 
     const int dirs = 100;
     const int files = 1;
-    const double temp = 49.6;
+    double temp; // freeze-out temperature in MeV, as in fomodel/SR_case<A,B>.ini
     TString name;
     TString outName;
     vector<StructParams> params;
     if (paramsCase == 'b' || paramsCase == 'B') {
+        temp = 70.3;
         name = "/lustre/hades/user/harabasz/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/";
         outName = "/lustre/hades/user/harabasz/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/hists";
         params = {
@@ -204,6 +205,7 @@ void testDistmt(char paramsCase = 'b')
         };
 
     } else {
+        temp = 49.63;
         name = "/lustre/hades/user/harabasz/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/";
         outName = "/lustre/hades/user/harabasz/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/hists";
         params = {

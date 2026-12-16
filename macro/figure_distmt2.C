@@ -734,15 +734,19 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
     double rapdX = TMath::Abs(rapMax-rapMin)/rapBins;
     Float_t dPt     = (PtMax - PtMin) / PtBins;
 
+    // temperatures compared to 0.1 MeV (case A: 49.63)
+    auto isTemp = [Temp](double t) { return TMath::Abs(Temp - t) < 0.05; };
     double scaleFactor = 0;
-    if(Temp == 49.6 || Temp == 70.3)
+    if(isTemp(49.6) || isTemp(70.3))
         scaleFactor = 1.61;
-    else if(Temp == 63.7)
+    else if(isTemp(63.7))
         scaleFactor = 1.057;
-    else if(Temp == 63.5)
+    else if(isTemp(63.5))
         scaleFactor = 1.;   //czynnik dla Motornenki z rozpadami lekkich jąder
-    else
+    else {
+        cout << "ERROR: figure_distmt2: no scale factor for the temperature " << Temp << " MeV" << endl;
         exit(1);
+    }
 
     TH1D*   H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_];
     TH1D*   H1D_pt[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_];
