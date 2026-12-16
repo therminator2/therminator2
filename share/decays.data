@@ -1890,3 +1890,56 @@ Ka0492zrb   pi0139plu   pi0139min   0.343    0
 Ka0492zrb   pi0135zer   pi0135zer   0.157    0
 #Ka0492zrb   pi0139plu   pi0139min   pi0135zer    0.105    0
 #Ka0492zrb   pi0135zer   pi0135zer   pi0135zer    0.063    0
+# #
+# light nuclei decays
+# #
+He4one      H3          pr0938plu   1.0      0
+He4two      H3          pr0938plu   0.762    0
+He4two      He3         ne0939zer   0.238    0
+He4three    H3          pr0938plu   0.627    0
+He4three    He3         ne0939zer   0.373    0
+He4four     H3          pr0938plu   0.527    0
+He4four     He3         ne0939zer   0.473    0
+Li4         He3         pr0938plu   1.0      0
+He4five     H3          pr0938plu   0.555    0
+He4five     He3         ne0939zer   0.445    0
+Li4one      He3         pr0938plu   1.0      0
+He4six      H3          pr0938plu   0.505    0
+He4six      He3         ne0939zer   0.470    0
+He4six      de2000plu   de2000plu   0.025    0
+H4          H3          ne0939zer   1.0      0
+H4one       H3          ne0939zer   1.0      0
+He4seven    H3          pr0938plu   0.517    0
+He4seven    He3         ne0939zer   0.483    0
+Li4two      He3         pr0938plu   1.0      0
+He4eight    H3          pr0938plu   0.515    0
+He4eight    He3         ne0939zer   0.485    0
+Li4three    He3         pr0938plu   1.0      0
+H4two       H3          ne0939zer   1.0      0
+H4three     H3          ne0939zer   1.0      0
+He4nine     H3          pr0938plu   0.030    0
+He4nine     He3         ne0939zer   0.030    0
+He4nine     de2000plu   de2000plu   0.940    0
+He4ten      H3          pr0938plu   0.480    0
+He4ten      He3         ne0939zer   0.470    0
+He4ten      de2000plu   de2000plu   0.050    0
+He4eleven   H3          pr0938plu   0.020    0
+He4eleven   He3         ne0939zer   0.020    0
+He4eleven   de2000plu   de2000plu   0.960    0
+He4twelve   H3          pr0938plu   0.0025   0
+He4twelve   He3         ne0939zer   0.0025   0
+He4twelve   de2000plu   de2000plu   0.995    0
+He4thirteen de2000plu   de2000plu   1.0      0
+He4fourteen de2000plu   de2000plu   1.0      0
+He4fifteen  H3          pr0938plu   0.004    0
+He4fifteen  He3         ne0939zer   0.004    0
+He4fifteen  de2000plu   de2000plu   0.992    0
+Li5         He4         pr0938plu   1.0      0
+He5         He4         ne0939zer   1.0      0
+Li5one      He4         pr0938plu   1.0      0
+He5one      He4         ne0939zer   1.0      0
+Li5two      He3         de2000plu   0.7      0
+Li5two      He4         pr0938plu   0.3      0
+He5two      He3         de2000plu   0.6      0
+He5two      He4         pr0938plu   0.4      0
+H5          H3          ne0939zer    ne0939zer    1.0      0

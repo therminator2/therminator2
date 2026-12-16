@@ -51,40 +51,40 @@ TString setupDir(int aSteps, TString aStepTag, TString aExtrapTag, TString aSpec
 
 std::vector<Comparison> comparisons()
 {
-    const Setup noEM{"No EM interaction", setupDir(0, "01", "exptrapFireball", "useExtrapSpec", "b")};
+    const Setup noEM{"No EM interaction", setupDir(0, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "b")};
     return {
         // Duration of the simulation, with steps of 0.1 fm/c
         {"duration",
          {noEM,
-          {"100 steps (10 fm/#it{c})", setupDir(100, "01", "exptrapFireball", "useExtrapSpec", "b")},
-          {"500 steps (50 fm/#it{c})", setupDir(500, "01", "exptrapFireball", "useExtrapSpec", "b")},
-          {"1000 steps (100 fm/#it{c})", setupDir(1000, "01", "exptrapFireball", "useExtrapSpec", "b")},
-          {"2000 steps (200 fm/#it{c})", setupDir(2000, "01", "exptrapFireball", "useExtrapSpec", "b")}},
+          {"100 steps (10 fm/#it{c})", setupDir(100, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "b")},
+          {"500 steps (50 fm/#it{c})", setupDir(500, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "b")},
+          {"1000 steps (100 fm/#it{c})", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "b")},
+          {"2000 steps (200 fm/#it{c})", setupDir(2000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "b")}},
          0},
         // Length of the time step, with the same duration of 100 fm/c
         {"stepsize",
          {noEM,
-          {"2000 #times 0.05 fm/#it{c}", setupDir(2000, "005", "exptrapFireball", "useExtrapSpec", "b")},
-          {"1000 #times 0.1 fm/#it{c}", setupDir(1000, "01", "exptrapFireball", "useExtrapSpec", "b")},
-          {"500 #times 0.2 fm/#it{c}", setupDir(500, "02", "exptrapFireball", "useExtrapSpec", "b")},
-          {"100 #times 1.0 fm/#it{c}", setupDir(100, "10", "exptrapFireball", "useExtrapSpec", "b")}},
+          {"2000 #times 0.05 fm/#it{c}", setupDir(2000, "005", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
+          {"1000 #times 0.1 fm/#it{c}", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
+          {"500 #times 0.2 fm/#it{c}", setupDir(500, "02", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
+          {"100 #times 1.0 fm/#it{c}", setupDir(100, "10", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")}},
          1},
         // Spectators, with 1000 steps of 0.1 fm/c
         {"spectators",
          {noEM,
-          {"With spectators", setupDir(1000, "01", "exptrapFireball", "useExtrapSpec", "b")},
-          {"Without spectators", setupDir(1000, "01", "exptrapFireball", "noSpec", "b")}},
+          {"With spectators", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "b")},
+          {"Without spectators", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "noSpec", "b")}},
          0},
         // Extrapolation of the fireball before freeze-out (series _e, after the fix of the hypercube volume in
         // Model_SR::SetR), with 1000 steps of 0.1 fm/c. The production without EM interaction is for now the one of
         // the series _d, the only one there is.
         {"extrapolation",
-         {{"No EM interaction", setupDir(0, "01", "exptrapFireball", "useExtrapSpec", "d")},
-          {"Own velocity", setupDir(1000, "01", "exptrapFireball", "useExtrapSpec", "e")},
-          {"Own velocity, no spectators", setupDir(1000, "01", "exptrapFireball", "nopSpec", "e")},
-          {"Flow velocity", setupDir(1000, "01", "exptrapFireballFlow", "useExtrapSpec", "e")},
+         {{"No EM interaction", setupDir(0, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "d")},
+          {"Own velocity", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
+          {"Own velocity, no spectators", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "nopSpec", "e")},
+          {"Flow velocity", setupDir(1000, "01", "exptrapFireballFlowRestBeforeFlow", "useExtrapSpec", "e")},
           {"Flow, rest before expansion",
-           setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")}},
+           setupDir(1000, "01", "exptrapFireballFlowRestBeforeFlowRestBefore", "useExtrapSpec", "e")}},
          1},
     };
 }
