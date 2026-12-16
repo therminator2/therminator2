@@ -1,11 +1,12 @@
 // Comparison of productions with different settings of the Coulomb afterburner (duration of the simulation, length
-// of the time step, spectators, extrapolation of the fireball before freeze-out), for the same parameter sets of the
-// model. For each comparison and parameter set, in <kCompareOut>/<comparison>/<set>/, the figures of createParamPlots
-// in testDistmt.cc with all productions in each panel: p_T spectra of pi- and pi+ and the ratio pi-/pi+ of the m_T
-// spectra with one column per rapidity slice, and the ratio pi-/pi+ of the rapidity distributions. Upper panels: the
-// productions (lines) and the data, lower panels: the data divided by each production (markers in the colour of the
-// production, shifted sideways a little so that they do not hide each other), with the errors of the data and of the
-// production added in quadrature. The p_T spectra also without the data and the lower panels (*_nodata.png).
+// of the time step, spectators, extrapolation of the fireball before freeze-out) or thermodynamic cases, for the same
+// parameter sets of the model. For each comparison and parameter set, in <kCompareOut>/<comparison>/<set>/, the
+// figures of createParamPlots in testDistmt.cc with all productions in each panel: p_T spectra of pi- and pi+ and the
+// ratio pi-/pi+ of the m_T spectra with one column per rapidity slice, and the ratio pi-/pi+ of the rapidity
+// distributions. Upper panels: the productions (lines) and the data, lower panels: the data divided by each
+// production (markers in the colour of the production, shifted sideways a little so that they do not hide each
+// other), with the errors of the data and of the production added in quadrature. The p_T spectra also without the
+// data and the lower panels (*_nodata.png).
 //
 // Run from macro/, where the experimental data files are (see CLAUDE.md):
 //   root -l -b -q 'compareSetups.cc("duration")'               one comparison, all parameter sets of its reference
@@ -31,60 +32,76 @@ struct Setup {
     TString dir;
 };
 
-// A comparison: name (argument of compareSetups and subdirectory of the figures), productions and index of the
-// reference production (its parameter sets are the ones drawn when no sets are given)
+// A comparison: name (argument of compareSetups and subdirectory of the figures), productions, index of the reference
+// production (its parameter sets are the ones drawn when no sets are given) and freeze-out temperature in MeV for the
+// parameters written in the figures (0 when it differs between the productions: then it is left out there)
 struct Comparison {
     TString name;
     std::vector<Setup> setups;
     int reference;
+    double temperature;
 };
 
-// Directory of a production, with its parts in the order of the directory name: aSteps time steps of the length
-// aStepTag (005 = 0.05 fm/c, 01 = 0.1, 02 = 0.2, 10 = 1.0), extrapolation of the fireball aExtrapTag, spectators
-// aSpecTag and series aSeries
-TString setupDir(int aSteps, TString aStepTag, TString aExtrapTag, TString aSpecTag, TString aSeries)
+// Directory of a production, with its parts in the order of the directory name: thermodynamic case aCase (A, B, C),
+// aSteps time steps of the length aStepTag (005 = 0.05 fm/c, 01 = 0.1, 02 = 0.2, 10 = 1.0), protons_req aProtonsReq,
+// extrapolation of the fireball aExtrapTag, spectators aSpecTag and series aSeries
+TString setupDir(TString aCase, int aSteps, TString aStepTag, TString aProtonsReq, TString aExtrapTag, TString aSpecTag,
+                 TString aSeries)
 {
-    return Form("%s/HubbDeltCaseB_%isteps%s_protons_req_110.9_histsHamiltonian_%s_%s"
+    return Form("%s/HubbDeltCase%s_%isteps%s_protons_req_%s_histsHamiltonian_%s_%s"
                 "_interpolationLightCone_fixes_substeps_smoothed_Tf30_%s",
-                kBaseDir.Data(), aSteps, aStepTag.Data(), aExtrapTag.Data(), aSpecTag.Data(), aSeries.Data());
+                kBaseDir.Data(), aCase.Data(), aSteps, aStepTag.Data(), aProtonsReq.Data(), aExtrapTag.Data(),
+                aSpecTag.Data(), aSeries.Data());
 }
+
+// Freeze-out temperatures (MeV) of the thermodynamic cases, as in fomodel/SR_case<A,B,C>.ini
+static const double kTempCaseA = 49.63, kTempCaseB = 70.3, kTempCaseC = 63.1;
 
 std::vector<Comparison> comparisons()
 {
     // Series _e (after the fix of the hypercube volume in Model_SR::SetR), fireball extrapolated with the flow
-    // velocity and at rest before the expansion, except in the comparison of the extrapolations
-    const Setup noEM{"No EM interaction", setupDir(0, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")};
+    // velocity and at rest before the expansion, except in the comparison of the extrapolations; case B (protons_req
+    // 110.9), except in the comparison of the cases
+    const TString flowRest = "exptrapFireballFlowRestBefore";
+    const Setup noEM{"No EM interaction", setupDir("B", 0, "01", "110.9", flowRest, "useExtrapSpec", "e")};
     return {
         // Duration of the simulation, with steps of 0.1 fm/c
         {"duration",
          {noEM,
-          {"100 steps (10 fm/#it{c})", setupDir(100, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
-          {"500 steps (50 fm/#it{c})", setupDir(500, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
-          {"1000 steps (100 fm/#it{c})", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
-          {"2000 steps (200 fm/#it{c})", setupDir(2000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")}},
-         0},
+          {"100 steps (10 fm/#it{c})", setupDir("B", 100, "01", "110.9", flowRest, "useExtrapSpec", "e")},
+          {"500 steps (50 fm/#it{c})", setupDir("B", 500, "01", "110.9", flowRest, "useExtrapSpec", "e")},
+          {"1000 steps (100 fm/#it{c})", setupDir("B", 1000, "01", "110.9", flowRest, "useExtrapSpec", "e")},
+          {"2000 steps (200 fm/#it{c})", setupDir("B", 2000, "01", "110.9", flowRest, "useExtrapSpec", "e")}},
+         0, kTempCaseB},
         // Length of the time step, with the same duration of 100 fm/c
         {"stepsize",
          {noEM,
-          {"2000 #times 0.05 fm/#it{c}", setupDir(2000, "005", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
-          {"1000 #times 0.1 fm/#it{c}", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
-          {"500 #times 0.2 fm/#it{c}", setupDir(500, "02", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
-          {"100 #times 1.0 fm/#it{c}", setupDir(100, "10", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")}},
-         1},
+          {"2000 #times 0.05 fm/#it{c}", setupDir("B", 2000, "005", "110.9", flowRest, "useExtrapSpec", "e")},
+          {"1000 #times 0.1 fm/#it{c}", setupDir("B", 1000, "01", "110.9", flowRest, "useExtrapSpec", "e")},
+          {"500 #times 0.2 fm/#it{c}", setupDir("B", 500, "02", "110.9", flowRest, "useExtrapSpec", "e")},
+          {"100 #times 1.0 fm/#it{c}", setupDir("B", 100, "10", "110.9", flowRest, "useExtrapSpec", "e")}},
+         1, kTempCaseB},
         // Spectators, with 1000 steps of 0.1 fm/c
         {"spectators",
          {noEM,
-          {"With spectators", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
-          {"Without spectators", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "noSpec", "e")}},
-         0},
+          {"With spectators", setupDir("B", 1000, "01", "110.9", flowRest, "useExtrapSpec", "e")},
+          {"Without spectators", setupDir("B", 1000, "01", "110.9", flowRest, "noSpec", "e")}},
+         0, kTempCaseB},
         // Extrapolation of the fireball before freeze-out, with 1000 steps of 0.1 fm/c
         {"extrapolation",
          {noEM,
-          {"Own velocity", setupDir(1000, "01", "exptrapFireball", "useExtrapSpec", "e")},
-          {"Own velocity, no spectators", setupDir(1000, "01", "exptrapFireball", "nopSpec", "e")},
-          {"Flow velocity", setupDir(1000, "01", "exptrapFireballFlow", "useExtrapSpec", "e")},
-          {"Flow, rest before expansion", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")}},
-         1},
+          {"Own velocity", setupDir("B", 1000, "01", "110.9", "exptrapFireball", "useExtrapSpec", "e")},
+          {"Own velocity, no spectators", setupDir("B", 1000, "01", "110.9", "exptrapFireball", "nopSpec", "e")},
+          {"Flow velocity", setupDir("B", 1000, "01", "110.9", "exptrapFireballFlow", "useExtrapSpec", "e")},
+          {"Flow, rest before expansion", setupDir("B", 1000, "01", "110.9", flowRest, "useExtrapSpec", "e")}},
+         1, kTempCaseB},
+        // Thermodynamic cases (freeze-out temperature, chemical potentials and protons_req), with 1000 steps of
+        // 0.1 fm/c, in the order of the temperature
+        {"cases",
+         {{Form("#it{T} = %.1f MeV", kTempCaseA), setupDir("A", 1000, "01", "120.8", flowRest, "useExtrapSpec", "e")},
+          {Form("#it{T} = %.1f MeV", kTempCaseC), setupDir("C", 1000, "01", "67.8", flowRest, "useExtrapSpec", "e")},
+          {Form("#it{T} = %.1f MeV", kTempCaseB), setupDir("B", 1000, "01", "110.9", flowRest, "useExtrapSpec", "e")}},
+         2, 0},
     };
 }
 
@@ -517,8 +534,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
 }
 
 // Figures of one comparison and parameter set
-void compareSet(const Comparison &comparison, const TString &set, const std::vector<std::map<TString, int>> &setsOfSetups,
-                double temp)
+void compareSet(const Comparison &comparison, const TString &set, const std::vector<std::map<TString, int>> &setsOfSetups)
 {
     StructParams param = paramsFromSet(set);
     std::vector<int> present;
@@ -540,7 +556,11 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
 
     const TString outDir = Form("%s/%s/%s", kCompareOut.Data(), comparison.name.Data(), set.Data());
     RootUtils::checkAndCreateDir(outDir.Data());
-    const TString strParam = paramText(temp, param);
+    // as paramText of figure_distmt2.C, without the temperature when it differs between the productions
+    const TString strParam = comparison.temperature > 0
+                                 ? paramText(comparison.temperature, param)
+                                 : TString(Form("#splitline{%s %.4f,}{%s %.1f, %s %.1f}", "H = ", param.hubble,
+                                                "#delta = ", param.delta, "#varepsilon = ", param.epsilon));
     const size_t nSetups = comparison.setups.size();
 
     // Experimental data, from the current directory
@@ -614,7 +634,6 @@ void compareSetups(TString aComparison = "all", TString aSets = "")
     gStyle->SetOptStat(0);
     gStyle->SetOptTitle(0);
     gROOT->ForceStyle();
-    const double temp = 49.6;
 
     bool found = false;
     for (const Comparison &comparison : comparisons()) {
@@ -640,7 +659,7 @@ void compareSetups(TString aComparison = "all", TString aSets = "")
             cout << "WARNING: " << comparison.name << ": no parameter sets" << endl;
         }
         for (const TString &set : sets) {
-            compareSet(comparison, set, setsOfSetups, temp);
+            compareSet(comparison, set, setsOfSetups);
         }
     }
     if (!found) {
