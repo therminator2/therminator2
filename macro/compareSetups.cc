@@ -51,15 +51,17 @@ TString setupDir(int aSteps, TString aStepTag, TString aExtrapTag, TString aSpec
 
 std::vector<Comparison> comparisons()
 {
-    const Setup noEM{"No EM interaction", setupDir(0, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "b")};
+    // Series _e (after the fix of the hypercube volume in Model_SR::SetR), fireball extrapolated with the flow
+    // velocity and at rest before the expansion, except in the comparison of the extrapolations
+    const Setup noEM{"No EM interaction", setupDir(0, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")};
     return {
         // Duration of the simulation, with steps of 0.1 fm/c
         {"duration",
          {noEM,
-          {"100 steps (10 fm/#it{c})", setupDir(100, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "b")},
-          {"500 steps (50 fm/#it{c})", setupDir(500, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "b")},
-          {"1000 steps (100 fm/#it{c})", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "b")},
-          {"2000 steps (200 fm/#it{c})", setupDir(2000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "b")}},
+          {"100 steps (10 fm/#it{c})", setupDir(100, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
+          {"500 steps (50 fm/#it{c})", setupDir(500, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
+          {"1000 steps (100 fm/#it{c})", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
+          {"2000 steps (200 fm/#it{c})", setupDir(2000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")}},
          0},
         // Length of the time step, with the same duration of 100 fm/c
         {"stepsize",
@@ -72,19 +74,16 @@ std::vector<Comparison> comparisons()
         // Spectators, with 1000 steps of 0.1 fm/c
         {"spectators",
          {noEM,
-          {"With spectators", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "b")},
-          {"Without spectators", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "noSpec", "b")}},
+          {"With spectators", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
+          {"Without spectators", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "noSpec", "e")}},
          0},
-        // Extrapolation of the fireball before freeze-out (series _e, after the fix of the hypercube volume in
-        // Model_SR::SetR), with 1000 steps of 0.1 fm/c. The production without EM interaction is for now the one of
-        // the series _d, the only one there is.
+        // Extrapolation of the fireball before freeze-out, with 1000 steps of 0.1 fm/c
         {"extrapolation",
-         {{"No EM interaction", setupDir(0, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "d")},
-          {"Own velocity", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")},
-          {"Own velocity, no spectators", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "nopSpec", "e")},
-          {"Flow velocity", setupDir(1000, "01", "exptrapFireballFlowRestBeforeFlow", "useExtrapSpec", "e")},
-          {"Flow, rest before expansion",
-           setupDir(1000, "01", "exptrapFireballFlowRestBeforeFlowRestBefore", "useExtrapSpec", "e")}},
+         {noEM,
+          {"Own velocity", setupDir(1000, "01", "exptrapFireball", "useExtrapSpec", "e")},
+          {"Own velocity, no spectators", setupDir(1000, "01", "exptrapFireball", "nopSpec", "e")},
+          {"Flow velocity", setupDir(1000, "01", "exptrapFireballFlow", "useExtrapSpec", "e")},
+          {"Flow, rest before expansion", setupDir(1000, "01", "exptrapFireballFlowRestBefore", "useExtrapSpec", "e")}},
          1},
     };
 }
