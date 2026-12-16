@@ -6,6 +6,7 @@
 **/*.html
 **/*~
 **/*.swp
+unigen
 macro/*.so
 macro/*.pcm
 macro/fitOutput
