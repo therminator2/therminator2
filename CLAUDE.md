@@ -82,9 +82,10 @@ updated when Coulomb defaults there change.
    set (same figures as the per-set ones of `testDistmt.cc`, lower panels: HADES / model for each production, markers
    in the colour of its curve; p_T spectra also without data and lower panels, `*_nodata.png`), in
    `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons
-   (`duration`, `stepsize`, `spectators`, `extrapolation`; all of series `_e`, after the `SetR` fix, with
-   `exptrapFireballFlowRestBefore` except where the extrapolation is compared) and the directory names of the
-   productions (`setupDir`, all parts explicit) are in `comparisons()`. The spectra of each
+   (`duration`, `stepsize`, `spectators`, `extrapolation` of case B, and `cases`: A, B and C with 1000 steps, labelled
+   by their temperatures; all of series `_e`, after the `SetR` fix, with `exptrapFireballFlowRestBefore` except where
+   the extrapolation is compared), the freeze-out temperature written in their figures and the directory names of the
+   productions (`setupDir`, all parts explicit, including case and `protons_req`) are in `comparisons()`. The spectra of each
    production are cached in `<production>/hists/<set>/hists_compare.root` (refilled when `events.root` is newer).
 
 The macros include GSI-only helpers (`/u/harabasz/HistogramTemplate/*.C`, `/u/harabasz/utils/root_utils.h`, HADES
