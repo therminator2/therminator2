@@ -402,6 +402,8 @@ static const Int_t kPionRatio = _N_IDS_;
 static const TString pionRatioName = "#pi^{#minus}/#pi^{#plus}";
 // Upper limit of the m_T - m_0 axis of the ratio figures (the spectra go up to XMax)
 static const Float_t XMaxRatio = 600;
+// Range of the lower panels (data / model) of all figures, also of compareSetups.cc
+static const Double_t kRatioMin = 0, kRatioMax = 2.2;
 
 // Particle (or ratio) in the names of the figures
 TString subfigureTxt(int id) {
@@ -906,9 +908,9 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
             // ##########################################################################
             if (id == 0 && j == 0) {
                 hRatioPrimer = new TH2F(Form("%s_ratioPrimer",H1D[id][0][j]->GetName()), "",
-                        H1D[id][0][j]->GetNbinsX(),H1D[id][0][j]->GetXaxis()->GetXmin(),H1D[id][0][j]->GetXaxis()->GetXmax(),100,0,2.2);
+                        H1D[id][0][j]->GetNbinsX(),H1D[id][0][j]->GetXaxis()->GetXmin(),H1D[id][0][j]->GetXaxis()->GetXmax(),100,kRatioMin,kRatioMax);
                 hRatioPrimerPt = new TH2F(Form("%s_ratioPrimerPt",H1D_pt[id][0][j]->GetName()), "",
-                        H1D_pt[id][0][j]->GetNbinsX(),H1D_pt[id][0][j]->GetXaxis()->GetXmin(),H1D_pt[id][0][j]->GetXaxis()->GetXmax(),100,0,2.2);
+                        H1D_pt[id][0][j]->GetNbinsX(),H1D_pt[id][0][j]->GetXaxis()->GetXmin(),H1D_pt[id][0][j]->GetXaxis()->GetXmax(),100,kRatioMin,kRatioMax);
             }
             TFile *expFile = nullptr;
             if(id == 0) //pi-

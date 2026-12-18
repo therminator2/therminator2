@@ -564,11 +564,11 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
     const int nx = columns.size();
     const int np = present.size();
 
-    // Common ranges of the columns, from the bins and points with statistical errors below 25% (all of them if there
-    // are none): upper panels from 0 to above the highest curve or data point, lower panels around the ratios and 1
+    // Common range of the upper panels of the columns, from the bins and points with statistical errors below 25%:
+    // from 0 to above the highest curve or data point. The lower panels have the same range in all figures, that of
+    // figure_distmt2.C (kRatioMin, kRatioMax).
     const double maxError = 0.25;
     double ymax = 0;
-    std::vector<double> precise, all;
     std::vector<std::vector<TGraphErrors *>> ratios(nx);
     for (int ix = 0; ix < nx; ++ix) {
         const Column &col = columns[ix];
@@ -587,12 +587,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
             const int s = present[ip];
             // markers of the productions spread over 40% of the distance between the points of the data
             const double shift = np > 1 ? 0.4 * (ip - 0.5 * (np - 1)) / (np - 1) : 0.;
-            TGraphErrors *g = dataRatioGraph(points, col.curves[s], shift);
-            ratios[ix][s] = g;
-            for (int i = 0; i < g->GetN(); ++i) {
-                all.push_back(g->GetY()[i]);
-                if (g->GetEY()[i] <= maxError * g->GetY()[i]) precise.push_back(g->GetY()[i]);
-            }
+            ratios[ix][s] = dataRatioGraph(points, col.curves[s], shift);
         }
     }
     if (ymax <= 0) { // no bin precise enough: the highest bin of the curves
@@ -605,15 +600,6 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
             }
         }
     }
-    const std::vector<double> &used = precise.empty() ? all : precise;
-    double rlo = 1, rhi = 1;
-    for (double r : used) {
-        rlo = TMath::Min(rlo, r);
-        rhi = TMath::Max(rhi, r);
-    }
-    const double span = TMath::Max(rhi - rlo, 0.1);
-    rlo = TMath::Max(0., rlo - 0.15 * span);
-    rhi += 0.15 * span;
 
     // Without the lower panels the upper pad fills a lower canvas: kUpHeight is the height of the upper pad of
     // decorate_twopanels in pixels (fraction 0.62625 of 500), kHeightAlone the height of the canvas without the lower
@@ -634,7 +620,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         TH1D *first = col.curves[present[0]];
         // Primer of the lower panel with the binning of the curves (decorate_twopanels transfers the x range in bins)
         TH2F *primer = new TH2F(Form("%s_primer_%s", first->GetName(), comparison.name.Data()), "", first->GetNbinsX(),
-                                first->GetXaxis()->GetXmin(), first->GetXaxis()->GetXmax(), 100, rlo, rhi);
+                                first->GetXaxis()->GetXmin(), first->GetXaxis()->GetXmax(), 100, kRatioMin, kRatioMax);
         first->GetXaxis()->SetRangeUser(style.xmin, style.xmax);
         primer->GetXaxis()->SetRangeUser(style.xmin, style.xmax);
         vector<TVirtualPad *> pads = decorate_twopanels(first, primer, "hist c", style.xtitle, style.ytitle,
