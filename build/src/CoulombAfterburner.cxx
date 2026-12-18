@@ -259,6 +259,51 @@ std::pair<Vec3<CoulombUnits::Energy>, CoulombUnits::Energy> CoulombAfterburner::
     return std::make_pair(tTermVectorTotal, tTermScalarTotal);
 }
 
+// Energy of the particles that exist at step iStep in the Darwin approximation, with their instantaneous positions and
+// velocities:
+//   E = sum_i gamma_i m_i c^2 + sum_{i<j} k q_i q_j / r_ij [1 + (beta_i.beta_j + (n.beta_i)(n.beta_j)) / 2],
+// the Coulomb energy and the magnetic interaction energy of the Darwin Lagrangian. Unlike the energy written with the
+// retarded (Lienard-Wiechert, Lorenz gauge) potentials, it does not depend on the gauge, and the retarded interactions
+// conserve it to order (v/c)^2: it changes by the radiation (order (v/c)^3), the work of the sources outside the sum
+// (spectators, which exert forces but feel none, and fireball particles before their freeze-out), the sibling cut-off
+// and the numerical errors. As in the potentials, 1/r is that of uniformly charged spheres of radius m_MinDistance;
+// decay products of the same father do not interact within m_SiblingMinDistance (here the instantaneous distance).
+CoulombUnits::Energy CoulombAfterburner::DarwinEnergy(std::list<Particle> *tParticles, Int_t iStep)
+{
+    struct Charge {
+        Int_t fathereid;
+        Int_t q;
+        Vec3<Length> x;
+        Vec3<Dimensionless> beta;
+    };
+    std::vector<Charge> tCharges;
+    CoulombUnits::Energy tEnergy = CoulombUnits::Energy::zero();
+    for (std::list<Particle>::iterator tPartIter = tParticles->begin(); tPartIter != tParticles->end(); ++tPartIter) {
+        if (iStep < m_FirstStepExists[tPartIter->eid] || iStep > m_LastStepExists[tPartIter->eid]) continue;
+        if (IsSpectator(tPartIter)) continue;
+        Vec3<Momentum> tMom = MomentumOf(*tPartIter);
+        CoulombUnits::Energy tE = EnergyOf(MassOf(*tPartIter), tMom);
+        tEnergy += tE;
+        Int_t tQ = tPartIter->GetParticleType()->GetCharge();
+        if (tQ != 0) {
+            tCharges.push_back({tPartIter->fathereid, tQ, PositionOf(*tPartIter), VelocityOf(tMom, tE) / c});
+        }
+    }
+    for (size_t i = 0; i < tCharges.size(); ++i) {
+        for (size_t j = i + 1; j < tCharges.size(); ++j) {
+            const Charge &tA = tCharges[i], &tB = tCharges[j];
+            Vec3<Length> tR = tA.x - tB.x;
+            Length tDist = Mag(tR);
+            if (tDist == Length::zero()) continue;
+            if (tA.fathereid != -1 && tA.fathereid == tB.fathereid && tDist < m_SiblingMinDistance) continue;
+            Vec3<Dimensionless> tN = tR / tDist;
+            Dimensionless tMagnetic = 0.5 * (Dot(tA.beta, tB.beta) + Dot(tN, tA.beta) * Dot(tN, tB.beta));
+            tEnergy += kCoulomb * tA.q * tB.q / tDist * PotentialFactor(tDist, m_MinDistance) * (1. * one + tMagnetic);
+        }
+    }
+    return tEnergy;
+}
+
 bool CoulombAfterburner::IsSpectator(std::list<Particle>::iterator &tPartIter)
 {
     Int_t tPDG = TMath::Abs(tPartIter->GetParticleType()->GetPDGCode());
@@ -605,6 +650,7 @@ void CoulombAfterburner::Init() {
     m_hTotalV = new TH1F("hTotalV","hTotalV",m_nSteps,0,tTimeRange);
     m_hTotalRadPower = new TH1F("hTotalRadPower","hTotalRadPower",m_nSteps,0,tTimeRange);
     m_hTotalPdotA = new TH1F("hTotalPdotA","hTotalPdotA",m_nSteps,0,tTimeRange);
+    m_hTotalDarwin = new TH1F("hTotalDarwin","Darwin energy [GeV];t [GeV^{-1}]",m_nSteps,0,tTimeRange);
     m_pTotalHamil = new TProfile("pTotalHamil","pTotalHamil",m_nSteps,0,tTimeRange);
     m_pTotalMomMS = new TProfile("pTotalMomMS","pTotalMomMS",m_nSteps,0,tTimeRange);
     m_pTotalPx = new TProfile("pTotalPx","pTotalPx",m_nSteps,0,tTimeRange);
@@ -616,6 +662,7 @@ void CoulombAfterburner::Init() {
     m_pTotalV = new TProfile("pTotalV","pTotalV",m_nSteps,0,tTimeRange);
     m_pTotalRadPower = new TProfile("pTotalRadPower","pTotalRadPower",m_nSteps,0,tTimeRange);
     m_pTotalPdotA = new TProfile("pTotalPdotA","pTotalPdotA",m_nSteps,0,tTimeRange);
+    m_pTotalDarwin = new TProfile("pTotalDarwin","Darwin energy - first step [GeV];t [GeV^{-1}]",m_nSteps,0,tTimeRange);
     m_h2TotalHamil = new TH2F("h2TotalHamil","h2TotalHamil",m_nSteps,0,tTimeRange,400,-20,20);
     m_h2TotalMomMS = new TH2F("h2TotalMomMS","h2TotalMomMS",m_nSteps,0,tTimeRange,400,-20,20);
     m_h2TotalPx = new TH2F("h2TotalPx","h2TotalPx",m_nSteps,0,tTimeRange,400,-2,2);
@@ -627,6 +674,8 @@ void CoulombAfterburner::Init() {
     m_h2TotalV = new TH2F("h2TotalV","h2TotalV",m_nSteps,0,tTimeRange,400,-2,2);
     m_h2TotalRadPower = new TH2F("h2TotalRadPower","h2TotalRadPower",m_nSteps,0,tTimeRange,400,-2,2);
     m_h2TotalPdotA = new TH2F("h2TotalPdotA","h2TotalPdotA",m_nSteps,0,tTimeRange,400,-2,2);
+    m_h2TotalDarwin = new TH2F("h2TotalDarwin","Darwin energy - first step;t [GeV^{-1}];[GeV]",m_nSteps,0,tTimeRange,
+                               400,-2,2);
     m_hRetSourceKind = new TH1F("hRetSourceKind","Sources of the force (weight |q q'|)",kRetNKinds,0,kRetNKinds);
     const char *tKindLabels[kRetNKinds] = {"trajectory", "after last point", "decay product before first step",
         "fireball before freeze-out", "spectator before creation", "extrapolation off", "none"};
@@ -665,6 +714,7 @@ void CoulombAfterburner::Finalize() {
     m_hTotalV->Write();
     m_hTotalRadPower->Write();
     m_hTotalPdotA->Write();
+    m_hTotalDarwin->Write();
     m_pTotalHamil->Write();
     m_pTotalMomMS->Write();
     m_pTotalPx->Write();
@@ -676,6 +726,7 @@ void CoulombAfterburner::Finalize() {
     m_pTotalV->Write();
     m_pTotalRadPower->Write();
     m_pTotalPdotA->Write();
+    m_pTotalDarwin->Write();
     m_h2TotalHamil->Write();
     m_h2TotalMomMS->Write();
     m_h2TotalPx->Write();
@@ -687,6 +738,7 @@ void CoulombAfterburner::Finalize() {
     m_h2TotalV->Write();
     m_h2TotalRadPower->Write();
     m_h2TotalPdotA->Write();
+    m_h2TotalDarwin->Write();
     // The table N_part vs b of the Glauber MC that the impact parameters of the spectators are sampled from
     if (m_hNpartImpB != nullptr) {
         m_hNpartImpB->Write();
@@ -1285,6 +1337,7 @@ void CoulombAfterburner::Apply(Event *tEvent)
     MomentumTimesEnergy tTotalPdotA_0 = MomentumTimesEnergy::zero();
     CoulombUnits::Energy tRadiatedEnergy = CoulombUnits::Energy::zero();
     CoulombUnits::Energy tRadiatedEnergy_0 = CoulombUnits::Energy::zero();
+    CoulombUnits::Energy tDarwin_0 = CoulombUnits::Energy::zero();
 
     Vec3<Force> *tTotalForcesLast = NULL;
     // Particles in close pairs in the previous step, whose force from that step lacks the close pairs
@@ -1528,8 +1581,10 @@ void CoulombAfterburner::Apply(Event *tEvent)
             }
         }
         tRadiatedEnergy += tTotalRadPower * m_StepSize;
+        const CoulombUnits::Energy tDarwin = DarwinEnergy(tParticles, iStep);
 
         if (iStep == 0) {
+            tDarwin_0 = tDarwin;
             tTotalHamil_0 = tTotalHamil;
             tTotalMomMS_0 = tTotalMomMS;
             tTotalP_0 = tTotalP;
@@ -1559,6 +1614,7 @@ void CoulombAfterburner::Apply(Event *tEvent)
             // RadPower histograms contain the energy radiated since the first step
             m_hTotalRadPower->SetBinContent(iStep+1, tRadiated);
             m_hTotalPdotA->SetBinContent(iStep+1, tTotalPdotA.numerical_value_in(GeV / c * GeV));
+            m_hTotalDarwin->SetBinContent(iStep+1, tDarwin.numerical_value_in(GeV));
             m_pTotalHamil->Fill(tT, tHamil-tHamil_0);
             m_pTotalMomMS->Fill(tT, tMomMS-tMomMS_0);
             m_pTotalPx->Fill(tT, tDP.x.numerical_value_in(GeV / c));
@@ -1570,6 +1626,7 @@ void CoulombAfterburner::Apply(Event *tEvent)
             m_pTotalV->Fill(tT, tDV);
             m_pTotalRadPower->Fill(tT, tRadiated);
             m_pTotalPdotA->Fill(tT, tDPdotA);
+            m_pTotalDarwin->Fill(tT, (tDarwin - tDarwin_0).numerical_value_in(GeV));
             m_h2TotalHamil->Fill(tT, tHamil-tHamil_0);
             m_h2TotalMomMS->Fill(tT, tMomMS-tMomMS_0);
             m_h2TotalPx->Fill(tT, tDP.x.numerical_value_in(GeV / c));
@@ -1581,6 +1638,7 @@ void CoulombAfterburner::Apply(Event *tEvent)
             m_h2TotalV->Fill(tT, tDV);
             m_h2TotalRadPower->Fill(tT, tRadiated);
             m_h2TotalPdotA->Fill(tT, tDPdotA);
+            m_h2TotalDarwin->Fill(tT, (tDarwin - tDarwin_0).numerical_value_in(GeV));
         }
         if (tTotalForces != NULL) {
             delete [] tTotalForces;

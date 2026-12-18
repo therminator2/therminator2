@@ -68,6 +68,8 @@ class CoulombAfterburner : public AbstractAfterburner {
     // Vector potential (as phi v / c, an energy, like phi) and scalar potential of unit charges, at the particle
     std::pair<CoulombUnits::Vec3<CoulombUnits::Energy>, CoulombUnits::Energy> CalculatePotentials(std::list<Particle>::iterator &,
             std::list<Particle> *, int ** tBestIs, CoulombUnits::Time tCurrentTime, Int_t iStep);
+    // Energy of the particles existing at step iStep in the Darwin approximation (conserved to order (v/c)^2)
+    CoulombUnits::Energy DarwinEnergy(std::list<Particle> *, Int_t iStep);
     // Where RetardedSource() took the source from, for the control histograms of the sources before freeze-out
     enum RetardedSourceKind {
         kRetTrajectory,          // the recorded trajectory (after the creation of the source)
@@ -144,6 +146,7 @@ class CoulombAfterburner : public AbstractAfterburner {
     TH1F *m_hTotalV;
     TH1F *m_hTotalRadPower;
     TH1F *m_hTotalPdotA;
+    TH1F *m_hTotalDarwin;
     TProfile *m_pTotalHamil;
     TProfile *m_pTotalMomMS;
     TProfile *m_pTotalPx;
@@ -155,6 +158,7 @@ class CoulombAfterburner : public AbstractAfterburner {
     TProfile *m_pTotalV;
     TProfile *m_pTotalRadPower;
     TProfile *m_pTotalPdotA;
+    TProfile *m_pTotalDarwin;
     TH2F *m_h2TotalHamil;
     TH2F *m_h2TotalMomMS;
     TH2F *m_h2TotalPx;
@@ -166,6 +170,7 @@ class CoulombAfterburner : public AbstractAfterburner {
     TH2F *m_h2TotalV;
     TH2F *m_h2TotalRadPower;
     TH2F *m_h2TotalPdotA;
+    TH2F *m_h2TotalDarwin;
 
 /*
     TProfile *m_hDistPresentRetarded;
