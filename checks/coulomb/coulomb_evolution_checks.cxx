@@ -1290,7 +1290,8 @@ int main(int argc, char **argv)
 
     // ----- K. Settings of the afterburner from the configuration
     // The defaults must be the values of the former constants, events.ini and events_template must contain all keys
-    // with these values (except sub-steps, switched on there), all keys must be read, and missing keys must keep the defaults.
+    // with these values (except sub-steps and the extrapolation of the fireball with the flow velocity and at rest
+    // before the expansion, switched on there), all keys must be read, and missing keys must keep the defaults.
     Info("K. settings of the afterburner from the configuration: defaults, events.ini, events_template, all keys, no keys");
     {
         const std::vector<std::string> tKeys = {"CoulombUseSpectators", "CoulombExtrapolateSpectators", "CoulombExtrapolateFireball",
@@ -1302,8 +1303,11 @@ int main(int argc, char **argv)
         // The former constants, and the defaults of the later settings (sub-steps off, sibling cut-off 1 fm, charges
         // as spheres of 1 fm, fireball extrapolated with the own velocities and without a limit)
         const std::vector<double> tFormerConstants = {1, 1, 1, 0, 0, 5.0, 1, 1.0, -2, -2, -2, 0, 0.05, 1024, 1.0, 1.0, 1.0};
-        // events.ini and events_template: the same, but with sub-steps switched on
+        // events.ini and events_template: the same, but with the fireball extrapolated with the flow velocity and at
+        // rest before the expansion, and with sub-steps switched on
         std::vector<double> tFileSettings = tFormerConstants;
+        tFileSettings[3] = 1;
+        tFileSettings[4] = 1;
         tFileSettings[11] = 1;
         auto tSettings = [](const CoulombAfterburner &aCoulomb) {
             return std::vector<double>{(double)aCoulomb.m_UseSpectators, (double)aCoulomb.m_ExtrapolateSpectators,
