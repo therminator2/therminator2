@@ -603,10 +603,10 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
     const double textScale = aWithRatio ? 1. : kUpHeight / kHeightAlone;
     auto yPos = [&](double y) { return aWithRatio ? y : kBottomAlone + y * textScale; };
 
-    // A single column is wider, with room for the legend and the parameters above the curves (the texts keep their
-    // size, which is relative to the height of the pads)
+    // Each column 375 pixels wide: the frame of the upper panel has the same aspect ratio in all figures (with the
+    // lower panels and without, where the frame keeps its height in pixels)
     TCanvas *c = new TCanvas(Form("compare_%s_%s", comparison.name.Data(), gSystem->BaseName(fileName)), "", 0, 0,
-                             nx > 1 ? 375 * nx : 600, aWithRatio ? 500 : kHeightAlone);
+                             375 * nx, aWithRatio ? 500 : kHeightAlone);
     for (int ix = 0; ix < nx; ++ix) {
         const Column &col = columns[ix];
         TH1D *first = col.curves[present[0]];
@@ -619,6 +619,10 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
                                                         "HADES / model", false, 1, 0, 1001,
                                                         -1e8, -1e8, 0.1); // margins as in figure_distmt2
         primer->GetYaxis()->SetNdivisions(505);
+        if (nx == 1) { // fewer labels on the x axis, which is as narrow as a column of several
+            first->GetXaxis()->SetNdivisions(505);
+            primer->GetXaxis()->SetNdivisions(505);
+        }
         first->SetMaximum(style.headroom * ymax);
         first->SetMinimum(0);
         first->GetYaxis()->ChangeLabelByValue(0., -1, -1, 31); // above the lower edge, not cut by the lower panel
@@ -645,19 +649,22 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
             if (auto *gd = dynamic_cast<TGraph *>(col.data)) gd->SetMarkerStyle(8);
             col.data->Draw("p same");
         }
-        if (style.ratioLayout) {
-            setOPT_text2(style.particle.Data(), 0.7, yPos(0.4761821), 0.9, yPos(0.656007), kBlack, 0.1 * textScale);
-            setOPT_text2(col.label.Data(), 0.7, yPos(0.85), 0.9, yPos(0.95), 9, 0.039 * textScale);
+        setOPT_text2(style.particle.Data(), style.ratioLayout ? 0.7 : 0.8, yPos(0.4761821), 0.9, yPos(0.656007),
+                     kBlack, 0.1 * textScale);
+        // Range of the column at the top: with several columns of ratios on the right, aligned with the right edge of
+        // the frame (the legend is on the left); in a single column on the left, the parameters on the right
+        if (style.ratioLayout && nx > 1) {
+            setOPT_text2(col.label.Data(), 0.5, yPos(0.85), 0.9, yPos(0.95), 9, 0.039 * textScale)->SetTextAlign(33);
         } else {
-            setOPT_text2(style.particle.Data(), 0.8, yPos(0.4761821), 0.9, yPos(0.656007), kBlack, 0.1 * textScale);
             setOPT_text2(col.label.Data(), 0.25, yPos(0.85), 0.45, yPos(0.95), 9, 0.039 * textScale);
         }
-        // Parameters in the first column, legend in the second one (in the first one if it is the only one)
+        // Parameters in the first column, legend in the second one (in the first one, below the parameters, if it is
+        // the only one)
         if (ix == 0) {
             if (nx > 1) {
                 setOPT_text2(strParam, 0.6, yPos(0.6), 0.7, yPos(0.7), kBlack, 0.035 * textScale);
             } else {
-                setOPT_text2(strParam, 0.62, yPos(0.72), 0.72, yPos(0.82), kBlack, 0.035 * textScale);
+                setOPT_text2(strParam, 0.55, yPos(0.85), 0.9, yPos(0.95), kBlack, 0.035 * textScale);
             }
         }
         if (ix == TMath::Min(1, nx - 1)) {
@@ -666,7 +673,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
             // further left with long labels (as those with the parameters), which would otherwise leave the frame
             bool longLabels = false;
             for (int s : present) longLabels = longLabels || comparison.setups[s].label.Length() > 30;
-            const double x1 = nx > 1 ? (longLabels ? 0.42 : 0.5) : 0.27;
+            const double x1 = nx > 1 ? (longLabels ? 0.42 : 0.5) : 0.25;
             TLegend *legend = new TLegend(x1, yPos(y2 - 0.055 * n), x1 + 0.35, yPos(y2), "", "brNDC");
             legend->SetBorderSize(0);
             legend->SetFillStyle(0);
