@@ -60,6 +60,11 @@ updated when Coulomb defaults there change.
   freeze-out position instead (flow profile passed from `Model_SR` in `therm2_events.cxx` via `SetFlowProfile`),
   `CoulombRestBeforeExpansion` keeps the charges at rest before `CoulombExpansionDuration` (fm/c) before their
   freeze-out. Spectators always use their own velocity.
+- Energy monitors in `controlHists.root` (differences to the end of the first step): `*TotalHamil` is Σ E + ½ q V with
+  the retarded potentials (no magnetic term; with Liénard–Wiechert potentials no such sum is conserved),
+  `*TotalDarwin` the Darwin energy of the existing non-spectator particles (instantaneous Coulomb + magnetic
+  interaction, softened like the forces), conserved to order v²/c². Both grow while particles appear (freeze-out,
+  decays); spectators and the fireball before freeze-out act as external sources.
 
 ## Cluster workflow
 
@@ -83,12 +88,14 @@ updated when Coulomb defaults there change.
    in the colour of its curve; p_T spectra at mid-rapidity also without data and lower panel,
    `*_pt_midrap_nodata.png`), in `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons
    (`duration`, `stepsize`, `spectators`, `extrapolation` of case B, and `cases`: A, B and C with 1000 steps, each with
-   its main parameter set of `submitNoNumpy.py` (`Setup::set`; one set of figures, in `cases/H225_E0_D4`), labelled by
-   temperature and parameters; all of series `_e`, after the `SetR` fix, with `exptrapFireballFlowRestBefore` except
-   where the extrapolation is compared), the freeze-out temperature written in their figures and the directory names
-   of the productions (`setupDir`, all parts explicit, including case and `protons_req`) are in `comparisons()`. The
-   spectra of each production are cached in `<production>/hists/<set>/hists_compare.root` (refilled when `events.root`
-   is newer).
+   its main parameter set of `submitNoNumpy.py` (`Setup::set`; one set of figures, in `cases/`), labelled by
+   temperature and the final radius R (last "Round" line of `AdjustRadius` in a SLURM log of the production), with the
+   Q² test of the m_T spectra of π⁻, π⁺ and protons as in `drawQ2result_j.cc` (pions from 400 MeV and from 0) in
+   `cases/Q2_mt.txt`, also for case B with 0 steps; all of series `_e`, after the `SetR` fix, with
+   `exptrapFireballFlowRestBefore` except where the extrapolation is compared), the freeze-out temperature written in
+   their figures and the directory names of the productions (`setupDir`, all parts explicit, including case and
+   `protons_req`) are in `comparisons()`. The spectra of each production (with the proton m_T spectra) are cached in
+   `<production>/hists/<set>/hists_compare.root` (refilled when `events.root` is newer or the cache lacks a spectrum).
 
 The plotting macros (`testDistmt.cc`, `compareSetups.cc`, `drawQ2result_*.cc`) find the productions under
 `lustreUserDir()` of `macro/lustreRoot.h`: `/lustre/hades/user/$USER` on the batch farm, `/u/$USER/lustre/...` (sshfs
