@@ -26,10 +26,12 @@
 static const TString kBaseDir = lustreUserDir(); // /lustre/hades/user/<user>, or its sshfs mount (lustreRoot.h)
 static const TString kCompareOut = kBaseDir + "/compare_b";
 
-// A production: its directory (whatsin of submitNoNumpy.py) and its label in the legend
+// A production: its label in the legend, its directory (whatsin of submitNoNumpy.py) and, if it is to be shown with its
+// own parameter set in all figures, that set
 struct Setup {
     TString label;
     TString dir;
+    TString set = ""; // parameter set of this production in every figure, empty: the parameter set of the figure
 };
 
 // A comparison: name (argument of compareSetups and subdirectory of the figures), productions, index of the reference
@@ -96,11 +98,15 @@ std::vector<Comparison> comparisons()
           {"Flow, rest before expansion", setupDir("B", 1000, "01", "110.9", flowRest, "useExtrapSpec", "e")}},
          1, kTempCaseB},
         // Thermodynamic cases (freeze-out temperature, chemical potentials and protons_req), with 1000 steps of
-        // 0.1 fm/c, in the order of the temperature
+        // 0.1 fm/c, in the order of the temperature, each with its main parameter set (submitNoNumpy.py; epsilon = 0
+        // in all of them). The figures are in cases/<set of case B>.
         {"cases",
-         {{Form("#it{T} = %.1f MeV", kTempCaseA), setupDir("A", 1000, "01", "120.8", flowRest, "useExtrapSpec", "e")},
-          {Form("#it{T} = %.1f MeV", kTempCaseC), setupDir("C", 1000, "01", "67.8", flowRest, "useExtrapSpec", "e")},
-          {Form("#it{T} = %.1f MeV", kTempCaseB), setupDir("B", 1000, "01", "110.9", flowRest, "useExtrapSpec", "e")}},
+         {{TString::Format("#it{T} = %.1f MeV, #it{H} = 0.010, #delta = 0.2", kTempCaseA),
+           setupDir("A", 1000, "01", "120.8", flowRest, "useExtrapSpec", "e"), "H100_E0_D2"},
+          {TString::Format("#it{T} = %.1f MeV, #it{H} = 0.016, #delta = 0.4", kTempCaseC),
+           setupDir("C", 1000, "01", "67.8", flowRest, "useExtrapSpec", "e"), "H160_E0_D4"},
+          {TString::Format("#it{T} = %.1f MeV, #it{H} = 0.0225, #delta = 0.4", kTempCaseB),
+           setupDir("B", 1000, "01", "110.9", flowRest, "useExtrapSpec", "e"), "H225_E0_D4"}},
          2, 0},
     };
 }
@@ -503,7 +509,10 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         if (ix == TMath::Min(1, nx - 1)) {
             const int n = present.size() + (col.data != nullptr ? 1 : 0);
             const double y2 = nx > 1 ? 0.84 : 0.83;
-            const double x1 = nx > 1 ? 0.5 : 0.27;
+            // further left with long labels (as those with the parameters), which would otherwise leave the frame
+            bool longLabels = false;
+            for (int s : present) longLabels = longLabels || comparison.setups[s].label.Length() > 35;
+            const double x1 = nx > 1 ? (longLabels ? 0.42 : 0.5) : 0.27;
             TLegend *legend = new TLegend(x1, yPos(y2 - 0.055 * n), x1 + 0.35, yPos(y2), "", "brNDC");
             legend->SetBorderSize(0);
             legend->SetFillStyle(0);
@@ -543,21 +552,27 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
     c->SaveAs(fileName);
 }
 
-// Figures of one comparison and parameter set
+// Figures of one comparison and parameter set (a production with its own parameter set, Setup::set, shows that one)
 void compareSet(const Comparison &comparison, const TString &set, const std::vector<std::map<TString, int>> &setsOfSetups)
 {
     StructParams param = paramsFromSet(set);
     std::vector<int> present;
     std::vector<SetupHists> hists(comparison.setups.size());
+    bool otherSets = false; // productions with a parameter set other than set: no parameters written in the figures
     for (size_t s = 0; s < comparison.setups.size(); ++s) {
         const Setup &setup = comparison.setups[s];
-        if (!setsOfSetups[s].count(set)) {
-            cout << "WARNING: " << comparison.name << ", " << set << ": no events in " << setup.dir << ", \""
+        const TString setupSet = setup.set.IsNull() ? set : setup.set;
+        if (!setsOfSetups[s].count(setupSet)) {
+            cout << "WARNING: " << comparison.name << ", " << setupSet << ": no events in " << setup.dir << ", \""
                  << setup.label << "\" left out" << endl;
             continue;
         }
-        hists[s] = setupHists(setup.dir, set, setsOfSetups[s].at(set), Form("%s_%s_%zu", comparison.name.Data(), set.Data(), s));
-        if (hists[s].events > 0) present.push_back(s);
+        hists[s] = setupHists(setup.dir, setupSet, setsOfSetups[s].at(setupSet),
+                              Form("%s_%s_%zu", comparison.name.Data(), set.Data(), s));
+        if (hists[s].events > 0) {
+            present.push_back(s);
+            if (setupSet != set) otherSets = true;
+        }
     }
     if (present.empty()) {
         cout << "WARNING: " << comparison.name << ", " << set << ": no events in any production, no figures" << endl;
@@ -566,11 +581,13 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
 
     const TString outDir = Form("%s/%s/%s", kCompareOut.Data(), comparison.name.Data(), set.Data());
     RootUtils::checkAndCreateDir(outDir.Data());
-    // as paramText of figure_distmt2.C, without the temperature when it differs between the productions
-    const TString strParam = comparison.temperature > 0
-                                 ? paramText(comparison.temperature, param)
-                                 : TString(Form("#splitline{%s %.4f,}{%s %.1f, %s %.1f}", "H = ", param.hubble,
-                                                "#delta = ", param.delta, "#varepsilon = ", param.epsilon));
+    // as paramText of figure_distmt2.C, without the temperature when it differs between the productions, and none when
+    // the parameter sets differ (they are then in the labels of the productions)
+    const TString strParam = otherSets                     ? TString("")
+                             : comparison.temperature > 0 ? paramText(comparison.temperature, param)
+                                                          : TString(Form("#splitline{%s %.4f,}{%s %.1f, %s %.1f}", "H = ",
+                                                                         param.hubble, "#delta = ", param.delta,
+                                                                         "#varepsilon = ", param.epsilon));
     const size_t nSetups = comparison.setups.size();
 
     // Experimental data, from the current directory
@@ -662,7 +679,10 @@ void compareSetups(TString aComparison = "all", TString aSets = "")
             }
         }
         std::vector<TString> sets;
-        if (aSets.IsNull()) {
+        if (!comparison.setups[comparison.reference].set.IsNull()) {
+            // parameter sets fixed for the productions: one set of figures, named after the set of the reference
+            sets.push_back(comparison.setups[comparison.reference].set);
+        } else if (aSets.IsNull()) {
             for (auto &[set, maxJob] : setsOfSetups[comparison.reference]) sets.push_back(set);
         } else {
             TObjArray *tokens = aSets.Tokenize(",");
