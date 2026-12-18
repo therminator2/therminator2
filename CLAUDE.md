@@ -80,13 +80,17 @@ updated when Coulomb defaults there change.
 4. `macro/compareSetups.cc` (from `macro/`: `root -l -b -q 'compareSetups.cc("duration")'`, or `"all"`, optionally
    with parameter sets `"H225_E0_D4,..."`): productions with different afterburner settings in one figure per parameter
    set (same figures as the per-set ones of `testDistmt.cc`, lower panels: HADES / model for each production, markers
-   in the colour of its curve; p_T spectra also without data and lower panels, `*_nodata.png`), in
-   `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons
+   in the colour of its curve; p_T spectra at mid-rapidity also without data and lower panel,
+   `*_pt_midrap_nodata.png`), in `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons
    (`duration`, `stepsize`, `spectators`, `extrapolation` of case B, and `cases`: A, B and C with 1000 steps, labelled
    by their temperatures; all of series `_e`, after the `SetR` fix, with `exptrapFireballFlowRestBefore` except where
    the extrapolation is compared), the freeze-out temperature written in their figures and the directory names of the
    productions (`setupDir`, all parts explicit, including case and `protons_req`) are in `comparisons()`. The spectra of each
    production are cached in `<production>/hists/<set>/hists_compare.root` (refilled when `events.root` is newer).
+
+The plotting macros (`testDistmt.cc`, `compareSetups.cc`, `drawQ2result_*.cc`) find the productions under
+`lustreUserDir()` of `macro/lustreRoot.h`: `/lustre/hades/user/$USER` on the batch farm, `/u/$USER/lustre/...` (sshfs
+mount) on the interactive nodes `lxi*`/`lxg*` (chosen by the host name).
 
 The macros include GSI-only helpers (`/u/harabasz/HistogramTemplate/*.C`, `/u/harabasz/utils/root_utils.h`, HADES
 `hphysicsconstants.h`). To test them elsewhere, run a copy with minimal stand-ins for those functions, or with copies
