@@ -6,7 +6,9 @@
 // distributions. Upper panels: the productions (lines) and the data, lower panels: the data divided by each
 // production (markers in the colour of the production, shifted sideways a little so that they do not hide each
 // other), with the errors of the data and of the production added in quadrature. The p_T spectra at mid-rapidity also
-// without the data and the lower panel (*_pt_midrap_nodata.png).
+// without the data and the lower panel (*_pt_midrap_nodata.png). Comparisons can label the productions with the final
+// radius of the SR model and write the Q^2 test of the m_T spectra (Q2_mt.txt next to the figures); those with a
+// parameter set fixed for each production have their figures in <kCompareOut>/<comparison>/.
 //
 // Run from macro/, where the experimental data files are (see CLAUDE.md):
 //   root -l -b -q 'compareSetups.cc("duration")'               one comparison, all parameter sets of its reference
@@ -21,6 +23,7 @@
 
 #include <TPRegexp.h>
 #include <TParameter.h>
+#include <fstream>
 #include <set>
 
 static const TString kBaseDir = lustreUserDir(); // /lustre/hades/user/<user>, or its sshfs mount (lustreRoot.h)
@@ -35,13 +38,18 @@ struct Setup {
 };
 
 // A comparison: name (argument of compareSetups and subdirectory of the figures), productions, index of the reference
-// production (its parameter sets are the ones drawn when no sets are given) and freeze-out temperature in MeV for the
-// parameters written in the figures (0 when it differs between the productions: then it is left out there)
+// production (its parameter sets are the ones drawn when no sets are given), freeze-out temperature in MeV for the
+// parameters written in the figures (0 when it differs between the productions: then it is left out there), whether
+// the labels get the final radius of the SR model (finalRadius), and whether the Q^2 test of the m_T spectra is written
+// (writeQ2), for the productions and for the further ones in q2Only (not drawn)
 struct Comparison {
     TString name;
     std::vector<Setup> setups;
     int reference;
     double temperature;
+    bool radiusInLabels = false;
+    bool q2 = false;
+    std::vector<Setup> q2Only = {};
 };
 
 // Directory of a production, with its parts in the order of the directory name: thermodynamic case aCase (A, B, C),
@@ -98,16 +106,19 @@ std::vector<Comparison> comparisons()
           {"Flow, rest before expansion", setupDir("B", 1000, "01", "110.9", flowRest, "useExtrapSpec", "e")}},
          1, kTempCaseB},
         // Thermodynamic cases (freeze-out temperature, chemical potentials and protons_req), with 1000 steps of
-        // 0.1 fm/c, in the order of the temperature, each with its main parameter set (submitNoNumpy.py; epsilon = 0
-        // in all of them). The figures are in cases/<set of case B>.
+        // 0.1 fm/c, in the order of the temperature, each with its main parameter set (submitNoNumpy.py), labelled with
+        // the temperature and the final radius; Q^2 of the m_T spectra also for case B without EM interaction. The
+        // figures are in cases/, not in a directory of a parameter set.
         {"cases",
-         {{TString::Format("#it{T} = %.1f MeV, #it{H} = 0.010, #delta = 0.2", kTempCaseA),
+         {{TString::Format("#it{T} = %.1f MeV", kTempCaseA),
            setupDir("A", 1000, "01", "120.8", flowRest, "useExtrapSpec", "e"), "H100_E0_D2"},
-          {TString::Format("#it{T} = %.1f MeV, #it{H} = 0.016, #delta = 0.4", kTempCaseC),
+          {TString::Format("#it{T} = %.1f MeV", kTempCaseC),
            setupDir("C", 1000, "01", "67.8", flowRest, "useExtrapSpec", "e"), "H160_E0_D4"},
-          {TString::Format("#it{T} = %.1f MeV, #it{H} = 0.0225, #delta = 0.4", kTempCaseB),
+          {TString::Format("#it{T} = %.1f MeV", kTempCaseB),
            setupDir("B", 1000, "01", "110.9", flowRest, "useExtrapSpec", "e"), "H225_E0_D4"}},
-         2, 0},
+         2, 0, true, true,
+         {{TString::Format("#it{T} = %.1f MeV, no EM interaction", kTempCaseB),
+           setupDir("B", 0, "01", "110.9", flowRest, "useExtrapSpec", "e"), "H225_E0_D4"}}},
     };
 }
 
@@ -168,12 +179,14 @@ Long_t modificationTime(const TString &path)
 }
 
 // Spectra of one production and parameter set: p_T and m_T (weighted with 1/m_T^2) of pi- and pi+ in the rapidity
-// slices and their rapidity distributions, normalised per event as in figure_distmt2
+// slices and their rapidity distributions, and m_T of protons (for Q^2), normalised per event as in figure_distmt2
+// (without its scale factor)
 struct SetupHists {
     Int_t events = 0;
     TH1D *pt[2][_N_RAP_];
     TH1D *mt[2][_N_RAP_];
     TH1D *rap[2];
+    TH1D *mtProton[_N_RAP_];
 };
 
 static const char *kPionTxt[2] = {"m211", "211"};
@@ -196,6 +209,10 @@ bool readCache(const TString &cache, const TString &tag, SetupHists &h)
         h.rap[k] = ok ? (TH1D *) f->Get(Form("rap_pid%s", kPionTxt[k])) : nullptr;
         ok = ok && h.rap[k] != nullptr;
     }
+    for (int j = 0; j < _N_RAP_ && ok; ++j) { // not in caches written before the protons were added: filled again
+        h.mtProton[j] = (TH1D *) f->Get(Form("mt_pid2212_%s", rapRange[j].Data()));
+        ok = h.mtProton[j] != nullptr;
+    }
     if (!ok) {
         delete f;
         return false;
@@ -210,6 +227,10 @@ bool readCache(const TString &cache, const TString &tag, SetupHists &h)
         }
         h.rap[k]->SetDirectory(nullptr);
         h.rap[k]->SetName(TString(h.rap[k]->GetName()) + "_" + tag);
+    }
+    for (int j = 0; j < _N_RAP_; ++j) {
+        h.mtProton[j]->SetDirectory(nullptr);
+        h.mtProton[j]->SetName(TString(h.mtProton[j]->GetName()) + "_" + tag);
     }
     delete f;
     return true;
@@ -235,6 +256,11 @@ SetupHists setupHists(const TString &dir, const TString &set, int maxJob, const 
         }
         h.rap[k] = new TH1D(Form("rap_pid%s", kPionTxt[k]), "", rapBins, rapMin, rapMax);
     }
+    for (int j = 0; j < _N_RAP_; ++j) {
+        h.mtProton[j] = new TH1D(Form("mt_pid2212_%s", rapRange[j].Data()), "", XBins, XMin, XMax);
+        h.mtProton[j]->Sumw2();
+        h.mtProton[j]->SetDirectory(nullptr);
+    }
     for (int k = 0; k < 2; ++k) {
         for (int j = 0; j < _N_RAP_; ++j) {
             for (TH1D *p : {h.pt[k][j], h.mt[k][j]}) {
@@ -254,7 +280,7 @@ SetupHists setupHists(const TString &dir, const TString &set, int maxJob, const 
     for (Long64_t i = 0; i < entries; ++i) {
         chain->GetEntry(i);
         Particle.FromStruct(ParticleStruct);
-        int k = Particle.pid == -211 ? 0 : (Particle.pid == 211 ? 1 : -1);
+        int k = Particle.pid == -211 ? 0 : (Particle.pid == 211 ? 1 : (Particle.pid == 2212 ? 2 : -1));
         if (k < 0 || Particle.E() == Particle.Pz()) continue;
         double rap = 0.5 * TMath::Log((Particle.E() + Particle.Pz()) / (Particle.E() - Particle.Pz()));
         double pt = TMath::Sqrt(Particle.Px() * Particle.Px() + Particle.Py() * Particle.Py()) * 1000.;
@@ -262,6 +288,10 @@ SetupHists setupHists(const TString &dir, const TString &set, int maxJob, const 
         double mt = TMath::Sqrt(m0 * m0 + pt * pt);
         if (!TMath::Finite(mt)) continue;
         int j = getRapBin(rap);
+        if (k == 2) {
+            if (j != -1) h.mtProton[j]->Fill(mt - m0, 1. / (mt * mt));
+            continue;
+        }
         if (j != -1) {
             h.pt[k][j]->Fill(pt);
             h.mt[k][j]->Fill(mt - m0, 1. / (mt * mt));
@@ -282,6 +312,9 @@ SetupHists setupHists(const TString &dir, const TString &set, int maxJob, const 
         }
         h.rap[k]->Scale(1. / (h.events * dRap));
     }
+    for (int j = 0; j < _N_RAP_; ++j) {
+        h.mtProton[j]->Scale(1. / (h.events * dRap * h.mtProton[j]->GetBinWidth(1)));
+    }
 
     RootUtils::checkAndCreateDir(cacheDir.Data());
     TFile f(cache, "RECREATE");
@@ -293,6 +326,9 @@ SetupHists setupHists(const TString &dir, const TString &set, int maxJob, const 
         }
         h.rap[k]->Write();
     }
+    for (int j = 0; j < _N_RAP_; ++j) {
+        h.mtProton[j]->Write();
+    }
     f.Close();
     for (int k = 0; k < 2; ++k) {
         for (int j = 0; j < _N_RAP_; ++j) {
@@ -300,7 +336,125 @@ SetupHists setupHists(const TString &dir, const TString &set, int maxJob, const 
         }
         h.rap[k]->SetName(TString(h.rap[k]->GetName()) + "_" + tag);
     }
+    for (int j = 0; j < _N_RAP_; ++j) {
+        h.mtProton[j]->SetName(TString(h.mtProton[j]->GetName()) + "_" + tag);
+    }
     return h;
+}
+
+// Final radius (fm) of the SR model in the production dir for the parameter set set: the radius of the last
+// "Round <n>: radius <R> fm" line of Integrator::AdjustRadius in the SLURM log of one of its jobs, the one copied by
+// mergeJobOutput.py to <dir>/<set>/, otherwise the first one in <dir>/out/ of a job of the set (each job adjusts the
+// radius anew, to within the statistical error of the multiplicity); -1 without such a log
+double finalRadius(const TString &dir, const TString &set)
+{
+    TPRegexp round("Round [0-9]+: radius ([0-9.eE+-]+) fm");
+    // radius in the log, -1 if none; with aSetOnly only in the log of a job of the set
+    auto radiusIn = [&](const TString &log, bool aSetOnly) {
+        std::ifstream in(log.Data());
+        std::string line;
+        double radius = -1;
+        bool ofSet = !aSetOnly;
+        while (std::getline(in, line)) {
+            TString l(line.c_str());
+            if (!ofSet && l.Contains("/" + set + "_file")) ofSet = true;
+            TObjArray *m = round.MatchS(l);
+            if (m->GetEntriesFast() > 1) radius = ((TObjString *) m->At(1))->String().Atof();
+            delete m;
+        }
+        return ofSet ? radius : -1.;
+    };
+    for (const auto &[logDir, setOnly] : {std::make_pair(dir + "/" + set, false), std::make_pair(dir + "/out", true)}) {
+        void *dirp = gSystem->OpenDirectory(logDir);
+        if (dirp == nullptr) continue;
+        double radius = -1;
+        while (const char *entry = gSystem->GetDirEntry(dirp)) {
+            TString name(entry);
+            if (!name.BeginsWith("slurm-") || !name.EndsWith(".out")) continue;
+            radius = radiusIn(logDir + "/" + name, setOnly);
+            if (radius > 0) break;
+        }
+        gSystem->FreeDirectory(dirp);
+        if (radius > 0) return radius;
+    }
+    cout << "WARNING: no log with the radius of " << set << " in " << dir << endl;
+    return -1;
+}
+
+// Q^2 test of drawQ2result_j.cc for one spectrum: sum over the bins of the data of ((model - data) / data)^2, the model
+// taken in its bin at the bin centre of the data, without bins where data or model are not positive and below aMin
+// (m_T - m_0, MeV)
+struct QValue {
+    double q2 = 0;
+    int n = 0;
+    void add(const QValue &a) { q2 += a.q2; n += a.n; }
+    double q() const { return n > 0 ? TMath::Sqrt(q2 / n) : -1; }
+};
+QValue testQ2(TH1 *aData, TH1 *aModel, double aMin)
+{
+    QValue result;
+    if (aData == nullptr || aModel == nullptr) return result;
+    for (int i = 1; i <= aData->GetNbinsX(); ++i) {
+        const double x = aData->GetBinCenter(i), y = aData->GetBinContent(i);
+        const double m = aModel->GetBinContent(aModel->FindBin(x));
+        if (x < aMin || !(y > 1e-20) || !(m > 1e-20)) continue;
+        result.q2 += TMath::Power((m - y) / y, 2);
+        ++result.n;
+    }
+    return result;
+}
+
+// Writes to aFile the Q^2 test of the m_T spectra (0-10%, the 5 rapidity slices) of pi-, pi+ and protons for the
+// productions (label without TLatex, final radius, spectra), pions from 400 MeV and from 0
+void writeQ2(const TString &aFile, const std::vector<TString> &aLabels, const std::vector<TString> &aSets,
+             const std::vector<double> &aRadii, const std::vector<SetupHists> &aHists, const std::vector<TString> &aDirs)
+{
+    const char *expFileName[3] = {"pionsNeg2.root", "pionsPos2.root", "protons3.root"};
+    TFile *expFile[3];
+    TH1 *data[3][_N_RAP_];
+    for (int k = 0; k < 3; ++k) {
+        expFile[k] = gSystem->AccessPathName(expFileName[k]) ? nullptr : TFile::Open(expFileName[k]);
+        if (expFile[k] == nullptr) cout << "WARNING: " << expFileName[k] << " not found, Q^2 without it" << endl;
+        for (int j = 0; j < _N_RAP_; ++j) {
+            data[k][j] = expFile[k] != nullptr ? dynamic_cast<TH1 *>(expFile[k]->Get(graphName[j])) : nullptr;
+        }
+    }
+    FILE *out = fopen(aFile.Data(), "w");
+    if (out == nullptr) {
+        cout << "WARNING: cannot write " << aFile << endl;
+        return;
+    }
+    fprintf(out, "# Q^2 test of the m_T spectra (0-10%%, 5 rapidity slices) of pi-, pi+ and protons, as in drawQ2result_j.cc:\n"
+                 "# Q = sqrt(sum ((model - data) / data)^2 / N) over the bins of the data (pionsNeg2.root, pionsPos2.root,\n"
+                 "# protons3.root) with data and model positive; model normalised as in compareSetups.cc (per event, unit\n"
+                 "# rapidity and m_T - m_0, weight 1/m_T^2; without the scale factor of figure_distmt2.C).\n"
+                 "# pions from m_T - m_0 = 400 MeV (Q_400) or from 0 (Q_0); protons always from 0. R: final radius of the SR\n"
+                 "# model from the log of one job (-1: no log).\n");
+    fprintf(out, "# %-34s %-11s %6s %8s %7s %5s %7s %5s %7s %7s %7s %7s %7s  %s\n", "production", "set", "R[fm]",
+            "events", "Q_400", "N_400", "Q_0", "N_0", "pi-_400", "pi+_400", "pi-_0", "pi+_0", "p", "directory");
+    for (size_t s = 0; s < aHists.size(); ++s) {
+        const SetupHists &h = aHists[s];
+        QValue species[2][3]; // [pions from 400, from 0][pi-, pi+, p]
+        for (int v = 0; v < 2; ++v) {
+            for (int j = 0; j < _N_RAP_; ++j) {
+                for (int k = 0; k < 3; ++k) {
+                    TH1 *model = k < 2 ? (TH1 *) h.mt[k][j] : (TH1 *) h.mtProton[j];
+                    species[v][k].add(testQ2(data[k][j], model, k < 2 && v == 0 ? 400. : 0.));
+                }
+            }
+        }
+        QValue total[2];
+        for (int v = 0; v < 2; ++v) {
+            for (int k = 0; k < 3; ++k) total[v].add(species[v][k]);
+        }
+        fprintf(out, "  %-34s %-11s %6.3f %8d %7.4f %5d %7.4f %5d %7.4f %7.4f %7.4f %7.4f %7.4f  %s\n", aLabels[s].Data(),
+                aSets[s].Data(), aRadii[s], h.events, total[0].q(), total[0].n, total[1].q(), total[1].n,
+                species[0][0].q(), species[0][1].q(), species[1][0].q(), species[1][1].q(), species[0][2].q(),
+                gSystem->BaseName(aDirs[s]));
+    }
+    fclose(out);
+    cout << "Q^2 written to " << aFile << endl;
+    for (TFile *f : expFile) delete f;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -511,7 +665,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
             const double y2 = nx > 1 ? 0.84 : 0.83;
             // further left with long labels (as those with the parameters), which would otherwise leave the frame
             bool longLabels = false;
-            for (int s : present) longLabels = longLabels || comparison.setups[s].label.Length() > 35;
+            for (int s : present) longLabels = longLabels || comparison.setups[s].label.Length() > 30;
             const double x1 = nx > 1 ? (longLabels ? 0.42 : 0.5) : 0.27;
             TLegend *legend = new TLegend(x1, yPos(y2 - 0.055 * n), x1 + 0.35, yPos(y2), "", "brNDC");
             legend->SetBorderSize(0);
@@ -579,8 +733,59 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
         return;
     }
 
-    const TString outDir = Form("%s/%s/%s", kCompareOut.Data(), comparison.name.Data(), set.Data());
+    // with parameter sets fixed for the productions the figures join different sets: not in a directory of a set
+    const bool fixedSets = !comparison.setups[comparison.reference].set.IsNull();
+    const TString outDir = fixedSets ? TString(Form("%s/%s", kCompareOut.Data(), comparison.name.Data()))
+                                     : TString(Form("%s/%s/%s", kCompareOut.Data(), comparison.name.Data(), set.Data()));
     RootUtils::checkAndCreateDir(outDir.Data());
+
+    // Labels with the final radius of the SR model
+    Comparison shown = comparison;
+    std::vector<double> radii(comparison.setups.size(), -1);
+    if (comparison.radiusInLabels || comparison.q2) {
+        for (int s : present) {
+            const Setup &setup = comparison.setups[s];
+            radii[s] = finalRadius(setup.dir, setup.set.IsNull() ? set : setup.set);
+            if (comparison.radiusInLabels && radii[s] > 0) {
+                shown.setups[s].label += Form(", #it{R} = %.2f fm", radii[s]);
+            }
+        }
+    }
+    // Q^2 test of the m_T spectra, for the productions drawn and those of q2Only
+    if (comparison.q2) {
+        auto plain = [](TString label) { return label.ReplaceAll("#it{", "").ReplaceAll("}", "").ReplaceAll("#", ""); };
+        std::vector<TString> labels, sets, dirs;
+        std::vector<double> qRadii;
+        std::vector<SetupHists> qHists;
+        for (int s : present) {
+            const Setup &setup = comparison.setups[s];
+            labels.push_back(plain(setup.label));
+            sets.push_back(setup.set.IsNull() ? set : setup.set);
+            dirs.push_back(setup.dir);
+            qRadii.push_back(radii[s]);
+            qHists.push_back(hists[s]);
+        }
+        for (size_t e = 0; e < comparison.q2Only.size(); ++e) {
+            const Setup &extra = comparison.q2Only[e];
+            const TString extraSet = extra.set.IsNull() ? set : extra.set;
+            const std::map<TString, int> extraSets = setsOf(extra.dir);
+            if (!extraSets.count(extraSet)) {
+                cout << "WARNING: " << comparison.name << ", " << extraSet << ": no events in " << extra.dir << ", \""
+                     << extra.label << "\" left out of Q^2" << endl;
+                continue;
+            }
+            SetupHists h = setupHists(extra.dir, extraSet, extraSets.at(extraSet),
+                                      Form("%s_%s_q2only%zu", comparison.name.Data(), set.Data(), e));
+            if (h.events <= 0) continue;
+            labels.push_back(plain(extra.label));
+            sets.push_back(extraSet);
+            dirs.push_back(extra.dir);
+            qRadii.push_back(finalRadius(extra.dir, extraSet));
+            qHists.push_back(h);
+        }
+        writeQ2(outDir + "/Q2_mt.txt", labels, sets, qRadii, qHists, dirs);
+    }
+
     // as paramText of figure_distmt2.C, without the temperature when it differs between the productions, and none when
     // the parameter sets differ (they are then in the labels of the productions)
     const TString strParam = otherSets                     ? TString("")
@@ -613,7 +818,7 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
         }
         FigureStyle style{"#it{p}_{T} [MeV/#it{c}]", "d^{2}#it{N}/d#it{p}_{T}d#it{y} [(MeV/#it{c})^{-1}]",
                           partNames[k], PtMin, PtMax, 1.25, false};
-        drawComparisonFigure(comparison, present, columns, style, strParam,
+        drawComparisonFigure(shown, present, columns, style, strParam,
                              outDir + "/pid" + kPionTxt[k] + "_pt_rapslices.png");
         // mid-rapidity (the middle slice in the order of increasing y) without the data and the lower panel
         // (more room above the curves: in a single column the legend is above the peak of the spectra)
@@ -621,7 +826,7 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
         mid.data = nullptr;
         FigureStyle styleMid = style;
         styleMid.headroom = 1.9;
-        drawComparisonFigure(comparison, present, {mid}, styleMid, strParam,
+        drawComparisonFigure(shown, present, {mid}, styleMid, strParam,
                              outDir + "/pid" + kPionTxt[k] + "_pt_midrap_nodata.png", false);
     }
 
@@ -640,7 +845,7 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
             columns.push_back(col);
         }
         FigureStyle style{"#it{m}_{T}#minus#it{m}_{0} [MeV/#it{c^{2}}]", pionRatioName, pionRatioName, XMin, XMaxRatio, 1.3, true};
-        drawComparisonFigure(comparison, present, columns, style, strParam,
+        drawComparisonFigure(shown, present, columns, style, strParam,
                              outDir + "/pid" + subfigureTxt(kPionRatio) + "_mt_rapslices.png");
     }
 
@@ -654,7 +859,7 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
             col.curves[s] = h;
         }
         FigureStyle style{"#it{y}_{cm}", pionRatioName, pionRatioName, YMinRatio, YMaxRatio, 2.4, true};
-        drawComparisonFigure(comparison, present, {col}, style, strParam, outDir + "/pid" + subfigureTxt(kPionRatio) + "_y.png");
+        drawComparisonFigure(shown, present, {col}, style, strParam, outDir + "/pid" + subfigureTxt(kPionRatio) + "_y.png");
     }
 }
 
