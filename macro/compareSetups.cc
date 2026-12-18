@@ -5,8 +5,8 @@
 // ratio pi-/pi+ of the m_T spectra with one column per rapidity slice, and the ratio pi-/pi+ of the rapidity
 // distributions. Upper panels: the productions (lines) and the data, lower panels: the data divided by each
 // production (markers in the colour of the production, shifted sideways a little so that they do not hide each
-// other), with the errors of the data and of the production added in quadrature. The p_T spectra also without the
-// data and the lower panels (*_nodata.png).
+// other), with the errors of the data and of the production added in quadrature. The p_T spectra at mid-rapidity also
+// without the data and the lower panel (*_pt_midrap_nodata.png).
 //
 // Run from macro/, where the experimental data files are (see CLAUDE.md):
 //   root -l -b -q 'compareSetups.cc("duration")'               one comparison, all parameter sets of its reference
@@ -23,7 +23,7 @@
 #include <TParameter.h>
 #include <set>
 
-static const TString kBaseDir = "/lustre/hades/user/harabasz";
+static const TString kBaseDir = lustreUserDir(); // /lustre/hades/user/<user>, or its sshfs mount (lustreRoot.h)
 static const TString kCompareOut = kBaseDir + "/compare_b";
 
 // A production: its directory (whatsin of submitNoNumpy.py) and its label in the legend
@@ -413,6 +413,16 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
             }
         }
     }
+    if (ymax <= 0) { // no bin precise enough: the highest bin of the curves
+        for (const Column &col : columns) {
+            for (int s : present) {
+                TH1D *h = col.curves[s];
+                for (int i = h->FindBin(style.xmin + 1e-9); i <= h->FindBin(style.xmax - 1e-9); ++i) {
+                    ymax = TMath::Max(ymax, h->GetBinContent(i));
+                }
+            }
+        }
+    }
     const std::vector<double> &used = precise.empty() ? all : precise;
     double rlo = 1, rhi = 1;
     for (double r : used) {
@@ -588,10 +598,14 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
                           partNames[k], PtMin, PtMax, 1.25, false};
         drawComparisonFigure(comparison, present, columns, style, strParam,
                              outDir + "/pid" + kPionTxt[k] + "_pt_rapslices.png");
-        // the same without the data and the lower panels
-        for (Column &col : columns) col.data = nullptr;
-        drawComparisonFigure(comparison, present, columns, style, strParam,
-                             outDir + "/pid" + kPionTxt[k] + "_pt_rapslices_nodata.png", false);
+        // mid-rapidity (the middle slice in the order of increasing y) without the data and the lower panel
+        // (more room above the curves: in a single column the legend is above the peak of the spectra)
+        Column mid = columns[_N_RAP_ / 2];
+        mid.data = nullptr;
+        FigureStyle styleMid = style;
+        styleMid.headroom = 1.9;
+        drawComparisonFigure(comparison, present, {mid}, styleMid, strParam,
+                             outDir + "/pid" + kPionTxt[k] + "_pt_midrap_nodata.png", false);
     }
 
     // Ratio pi-/pi+ of the m_T spectra

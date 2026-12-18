@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "StructParams.h"
+#include "lustreRoot.h"
 
 using namespace std;
 
@@ -161,8 +162,8 @@ void testDistmt(char paramsCase = 'b')
     vector<StructParams> params;
     if (paramsCase == 'b' || paramsCase == 'B') {
         temp = 70.3;
-        name = "/lustre/hades/user/harabasz/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/";
-        outName = "/lustre/hades/user/harabasz/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/hists";
+        name = lustreUserDir() + "/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/";
+        outName = lustreUserDir() + "/HubbDeltCaseB_1000steps01_protons_req_110.9_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/hists";
         params = {
             StructParams{ "H100", "E0", "D0", 0.0100, 0.0, 0.0},//
             StructParams{ "H100", "E0", "D2", 0.0100, 0.0, 0.2},//
@@ -206,8 +207,8 @@ void testDistmt(char paramsCase = 'b')
 
     } else {
         temp = 49.63;
-        name = "/lustre/hades/user/harabasz/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/";
-        outName = "/lustre/hades/user/harabasz/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/hists";
+        name = lustreUserDir() + "/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/";
+        outName = lustreUserDir() + "/HubbDeltCaseA_1000steps01_protons_req_120.8_histsHamiltonian_exptrapFireball_useExtrapSpec_interpolationLightCone_fixes_substeps_smoothed_Tf30_c/hists";
         params = {
             StructParams{ "H100", "E0", "D2", 0.0100, 0.0, 0.2},//
                 StructParams{ "H150", "E0", "D2", 0.0150, 0.0, 0.2},//
