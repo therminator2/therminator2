@@ -192,7 +192,7 @@ struct SetupHists {
 static const char *kPionTxt[2] = {"m211", "211"};
 static const Int_t kPionPid[2] = {-211, 211};
 
-bool readCache(const TString &cache, const TString &tag, SetupHists &h)
+bool readCache(const TString &cache, SetupHists &h)
 {
     TFile *f = TFile::Open(cache, "READ");
     if (f == nullptr || f->IsZombie()) {
@@ -220,31 +220,27 @@ bool readCache(const TString &cache, const TString &tag, SetupHists &h)
     h.events = events->GetVal();
     for (int k = 0; k < 2; ++k) {
         for (int j = 0; j < _N_RAP_; ++j) {
-            for (TH1D **p : {&h.pt[k][j], &h.mt[k][j]}) {
-                (*p)->SetDirectory(nullptr);
-                (*p)->SetName(TString((*p)->GetName()) + "_" + tag);
-            }
+            h.pt[k][j]->SetDirectory(nullptr);
+            h.mt[k][j]->SetDirectory(nullptr);
         }
         h.rap[k]->SetDirectory(nullptr);
-        h.rap[k]->SetName(TString(h.rap[k]->GetName()) + "_" + tag);
     }
     for (int j = 0; j < _N_RAP_; ++j) {
         h.mtProton[j]->SetDirectory(nullptr);
-        h.mtProton[j]->SetName(TString(h.mtProton[j]->GetName()) + "_" + tag);
     }
     delete f;
     return true;
 }
 
 // Fills the spectra of the production dir for the parameter set set (with jobs up to maxJob), or reads them from the cache
-SetupHists setupHists(const TString &dir, const TString &set, int maxJob, const TString &tag)
+SetupHists loadSetupHists(const TString &dir, const TString &set, int maxJob, const TString &tag)
 {
     SetupHists h;
     const TString merged = Form("%s/%s/events.root", dir.Data(), set.Data());
     const TString cacheDir = Form("%s/hists/%s", dir.Data(), set.Data());
     const TString cache = cacheDir + "/hists_compare.root";
     const bool isMerged = !gSystem->AccessPathName(merged);
-    if (isMerged && modificationTime(cache) > modificationTime(merged) && readCache(cache, tag, h)) {
+    if (isMerged && modificationTime(cache) > modificationTime(merged) && readCache(cache, h)) {
         cout << tag << ": " << h.events << " events, spectra from " << cache << endl;
         return h;
     }
@@ -330,14 +326,40 @@ SetupHists setupHists(const TString &dir, const TString &set, int maxJob, const 
         h.mtProton[j]->Write();
     }
     f.Close();
+    return h;
+}
+
+// Spectra of the production dir for the parameter set set, filled (or read from the cache) once in a run and kept in
+// memory for the other comparisons that show them. Each call gets copies, named with tag: the figures change the
+// histograms (axis ranges, maxima, label sizes and divisions).
+SetupHists setupHists(const TString &dir, const TString &set, int maxJob, const TString &tag)
+{
+    static std::map<TString, SetupHists> loaded; // key: dir/set:maxJob
+    const TString key = Form("%s/%s:%d", dir.Data(), set.Data(), maxJob);
+    auto it = loaded.find(key);
+    if (it == loaded.end()) {
+        it = loaded.emplace(key, loadSetupHists(dir, set, maxJob, tag)).first;
+    } else {
+        cout << tag << ": " << it->second.events << " events, spectra already read in this run" << endl;
+    }
+    const SetupHists &orig = it->second;
+    SetupHists h;
+    h.events = orig.events;
+    if (h.events <= 0) return h;
+    auto copy = [&](TH1D *aHist) {
+        TH1D *c = (TH1D *) aHist->Clone(TString(aHist->GetName()) + "_" + tag);
+        c->SetDirectory(nullptr);
+        return c;
+    };
     for (int k = 0; k < 2; ++k) {
         for (int j = 0; j < _N_RAP_; ++j) {
-            for (TH1D *p : {h.pt[k][j], h.mt[k][j]}) p->SetName(TString(p->GetName()) + "_" + tag);
+            h.pt[k][j] = copy(orig.pt[k][j]);
+            h.mt[k][j] = copy(orig.mt[k][j]);
         }
-        h.rap[k]->SetName(TString(h.rap[k]->GetName()) + "_" + tag);
+        h.rap[k] = copy(orig.rap[k]);
     }
     for (int j = 0; j < _N_RAP_; ++j) {
-        h.mtProton[j]->SetName(TString(h.mtProton[j]->GetName()) + "_" + tag);
+        h.mtProton[j] = copy(orig.mtProton[j]);
     }
     return h;
 }
