@@ -82,11 +82,13 @@ updated when Coulomb defaults there change.
    set (same figures as the per-set ones of `testDistmt.cc`, lower panels: HADES / model for each production, markers
    in the colour of its curve; p_T spectra at mid-rapidity also without data and lower panel,
    `*_pt_midrap_nodata.png`), in `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons
-   (`duration`, `stepsize`, `spectators`, `extrapolation` of case B, and `cases`: A, B and C with 1000 steps, labelled
-   by their temperatures; all of series `_e`, after the `SetR` fix, with `exptrapFireballFlowRestBefore` except where
-   the extrapolation is compared), the freeze-out temperature written in their figures and the directory names of the
-   productions (`setupDir`, all parts explicit, including case and `protons_req`) are in `comparisons()`. The spectra of each
-   production are cached in `<production>/hists/<set>/hists_compare.root` (refilled when `events.root` is newer).
+   (`duration`, `stepsize`, `spectators`, `extrapolation` of case B, and `cases`: A, B and C with 1000 steps, each with
+   its main parameter set of `submitNoNumpy.py` (`Setup::set`; one set of figures, in `cases/H225_E0_D4`), labelled by
+   temperature and parameters; all of series `_e`, after the `SetR` fix, with `exptrapFireballFlowRestBefore` except
+   where the extrapolation is compared), the freeze-out temperature written in their figures and the directory names
+   of the productions (`setupDir`, all parts explicit, including case and `protons_req`) are in `comparisons()`. The
+   spectra of each production are cached in `<production>/hists/<set>/hists_compare.root` (refilled when `events.root`
+   is newer).
 
 The plotting macros (`testDistmt.cc`, `compareSetups.cc`, `drawQ2result_*.cc`) find the productions under
 `lustreUserDir()` of `macro/lustreRoot.h`: `/lustre/hades/user/$USER` on the batch farm, `/u/$USER/lustre/...` (sshfs
