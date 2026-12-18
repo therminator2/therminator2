@@ -501,7 +501,8 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
     }
     LegendPart ->Draw();
     TPaveText *partLabel = setOPT_text2(pionRatioName.Data(),0.7,0.4761821,0.9,0.656007,kBlack,0.1);
-    TPaveText *pt = setOPT_text2(rapName.Data(),0.7,0.85,0.9,0.95,9,0.039);
+    TPaveText *pt = setOPT_text2(rapName.Data(),0.5,0.85,0.9,0.95,9,0.039);
+    pt->SetTextAlign(33); // aligned with the right edge of the frame
 
     if (hExp != nullptr)
     {
@@ -656,7 +657,8 @@ vector<TVirtualPad *> make_ratio_rap_figure(TH1D *H1D_rap[_N_IDS_][_N_HISTOGRAMS
     }
     LegendPart ->Draw();
     TPaveText *partLabel = setOPT_text2(pionRatioName.Data(),0.7,0.4761821,0.9,0.656007,kBlack,0.1);
-    TPaveText *pt = setOPT_text2(expCentralityRap.Data(),0.7,0.85,0.9,0.95,9,0.039);
+    TPaveText *pt = setOPT_text2(expCentralityRap.Data(),0.5,0.85,0.9,0.95,9,0.039);
+    pt->SetTextAlign(33); // aligned with the right edge of the frame
     TPaveText *paraText = setOPT_text2(strParam,0.6,0.6,0.7,0.7,kBlack,0.035);
 
     if (gExp != nullptr)
