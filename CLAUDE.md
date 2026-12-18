@@ -96,7 +96,8 @@ updated when Coulomb defaults there change.
    `exptrapFireballFlowRestBefore` except where the extrapolation is compared), the freeze-out temperature written in
    their figures and the directory names of the productions (`setupDir`, all parts explicit, including case and
    `protons_req`) are in `comparisons()`. The spectra of each production (with the proton m_T spectra) are cached in
-   `<production>/hists/<set>/hists_compare.root` (refilled when `events.root` is newer or the cache lacks a spectrum).
+   `<production>/hists/<set>/hists_compare.root` (refilled when `events.root` is newer or the cache lacks a spectrum); in one run (e.g. `"all"`) each production
+   and set is read once and kept in memory for the other comparisons.
 
 The plotting macros (`testDistmt.cc`, `compareSetups.cc`, `drawQ2result_*.cc`) find the productions under
 `lustreUserDir()` of `macro/lustreRoot.h`: `/lustre/hades/user/$USER` on the batch farm, `/u/$USER/lustre/...` (sshfs
