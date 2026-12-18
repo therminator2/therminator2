@@ -13,6 +13,14 @@ using namespace std;
 
 #include "figure_distmt2.C"
 
+// Saves a figure as PNG (aFileName, ending in .png) and as EPS next to it
+void saveFigure(TCanvas *aCanvas, const TString &aFileName) {
+    aCanvas->SaveAs(aFileName);
+    TString eps = aFileName;
+    if (eps.EndsWith(".png")) eps.Remove(eps.Length() - 4);
+    aCanvas->SaveAs(eps + ".eps");
+}
+
 using AllSubfigures = std::map<TString, std::pair<Subfigures, Subfigures>>; // H_E (e.g. H225_E4) -> pairof(Subfigures)
 
 // Draws the upper and lower pad of a subfigure as column ix of nx in the current canvas, at their heights
@@ -40,10 +48,10 @@ void createPlots(AllSubfigures allSubfigures, TString outName) {
                 TString txtid = subfigureTxt(id); // particle, or m211over211 for the pi-/pi+ ratio
                 TString strRap = rapRange[irap];
                 if (id == kPionRatioRap) { // pi-/pi+ as a function of rapidity, one figure per H and epsilon
-                    c->SaveAs(outName+"/pid"+txtid+"_y_"+HE+".png");
+                    saveFigure(c, outName+"/pid"+txtid+"_y_"+HE+".png");
                     continue;
                 }
-                c->SaveAs(outName+"/pid"+txtid+strVar+strRap+"_"+HE+".png");
+                saveFigure(c, outName+"/pid"+txtid+strVar+strRap+"_"+HE+".png");
             }
         }
     }
@@ -113,7 +121,7 @@ void createParamPlots(const std::pair<Subfigures, Subfigures> &subfigures, TStri
         c->cd();
         setOPT_text2(strParam, x0 + 0.6 * w, y0 + 0.6 * h, x0 + 0.7 * w, y0 + 0.7 * h, kBlack, 0.035 * padSize / canvasSize);
 
-        c->SaveAs(aOutDir + "/" + figure.name + ".png");
+        saveFigure(c, aOutDir + "/" + figure.name + ".png");
         for (auto &[pad, obj] : hidden) pad->GetListOfPrimitives()->Add(obj);
     }
 }

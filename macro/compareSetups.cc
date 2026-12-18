@@ -710,7 +710,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         c->cd(); // drawColumn draws the pads into the current pad
         drawColumn(pads[1], pads[2], ix, nx);
     }
-    c->SaveAs(fileName);
+    saveFigure(c, fileName);
 }
 
 // Figures of one comparison and parameter set (a production with its own parameter set, Setup::set, shows that one)

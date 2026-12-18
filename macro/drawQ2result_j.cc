@@ -195,6 +195,7 @@ void drawQ2result_j()
 
     hQ2Fit->Draw("text boxz");
     canvas->SaveAs("./fitOutput/Q2totalH0_pipimprot.png");
+    canvas->SaveAs("./fitOutput/Q2totalH0_pipimprot.eps");
 
     outFIle->cd();
     hQ2Fit->Write();
