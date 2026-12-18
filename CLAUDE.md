@@ -80,8 +80,9 @@ updated when Coulomb defaults there change.
    the current directory): m_T / p_T spectra figures and π⁻/π⁺ ratios, one figure per H, ε and rapidity, one panel per δ;
    in `outName/<set>` (next to its `hists2.root`) figures of one parameter set with one panel per rapidity slice
    (`*_rapslices.png`: p_T of π⁻ and π⁺, π⁻/π⁺ of m_T) and the π⁻/π⁺ rapidity ratio.
-   Reads `<set>/events.root` if merged, otherwise the job directories. Writes only PNGs and `hists2.root` under
-   `outName`; input files are opened read-only.
+   Reads `<set>/events.root` if merged, otherwise the job directories. Writes only figures and `hists2.root` under
+   `outName`; input files are opened read-only. All figures of the plotting macros (also `compareSetups.cc`,
+   `drawQ2result_*.cc`) are saved as PNG and EPS (`saveFigure` in `testDistmt.cc`).
 4. `macro/compareSetups.cc` (from `macro/`: `root -l -b -q 'compareSetups.cc("duration")'`, or `"all"`, optionally
    with parameter sets `"H225_E0_D4,..."`): productions with different afterburner settings in one figure per parameter
    set (same figures as the per-set ones of `testDistmt.cc`, lower panels: HADES / model for each production, markers
