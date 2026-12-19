@@ -42,6 +42,7 @@
 #include <TGraph.h>
 #include <TGraphErrors.h>
 #include <TGraphAsymmErrors.h>
+#include <TArrow.h>
 #include <TString.h>
 #include <TObjString.h>
 #include <TSystem.h>
@@ -81,6 +82,38 @@ static const double rapMax = 4;
 static const Int_t   PtBins  = 40;
 static const Float_t PtMin   = 0.0;
 static const Float_t PtMax   = 1000;
+
+// Range of the lower panels (data / model) of all figures, also of compareSetups.cc
+static const Double_t kRatioMin = 0, kRatioMax = 2.2;
+
+// Arrow at x for a ratio y outside the range of the lower panels, pointing out of it (up above kRatioMax, down below
+// kRatioMin), in the colour of the markers, in the current pad; nothing for x outside [aXmin, aXmax], the x range of the panel
+void drawRatioArrow(double x, double y, Int_t aColor, double aXmin, double aXmax)
+{
+    if ((y <= kRatioMax && y >= kRatioMin) || x < aXmin || x > aXmax || !TMath::Finite(y)) return;
+    const bool up = y > kRatioMax;
+    const double span = kRatioMax - kRatioMin;
+    const double tip = up ? kRatioMax - 0.03 * span : kRatioMin + 0.03 * span;
+    const double tail = up ? tip - 0.25 * span : tip + 0.25 * span;
+    TArrow *arrow = new TArrow(x, tail, x, tip, 0.006, "|>");
+    arrow->SetLineColor(aColor);
+    arrow->SetFillColor(aColor);
+    arrow->SetLineWidth(2);
+    arrow->Draw();
+}
+
+void drawRatioArrows(const TGraph *aRatio, Int_t aColor, double aXmin, double aXmax)
+{
+    for (int i = 0; i < aRatio->GetN(); ++i) drawRatioArrow(aRatio->GetX()[i], aRatio->GetY()[i], aColor, aXmin, aXmax);
+}
+
+// Bins without a ratio are empty
+void drawRatioArrows(const TH1 *aRatio, Int_t aColor, double aXmin, double aXmax)
+{
+    for (int i = 1; i <= aRatio->GetNbinsX(); ++i) {
+        if (aRatio->GetBinContent(i) != 0) drawRatioArrow(aRatio->GetBinCenter(i), aRatio->GetBinContent(i), aColor, aXmin, aXmax);
+    }
+}
 
 static const Int_t LINE_WIDTH = 3;
 
@@ -384,6 +417,9 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
         canvases[2]->cd();
         hRatio->Draw("same p");
         lLimit->Draw("same");
+        // x range of the lower panel: that of the model histogram (decorate_twopanels)
+        TAxis *xModel = H1D[id][0][j]->GetXaxis();
+        drawRatioArrows(hRatio, 9, xModel->GetBinLowEdge(xModel->GetFirst()), xModel->GetBinUpEdge(xModel->GetLast()));
     }
 
     if (isPt) {
@@ -402,8 +438,6 @@ static const Int_t kPionRatio = _N_IDS_;
 static const TString pionRatioName = "#pi^{#minus}/#pi^{#plus}";
 // Upper limit of the m_T - m_0 axis of the ratio figures (the spectra go up to XMax)
 static const Float_t XMaxRatio = 600;
-// Range of the lower panels (data / model) of all figures, also of compareSetups.cc
-static const Double_t kRatioMin = 0, kRatioMax = 2.2;
 
 // Particle (or ratio) in the names of the figures
 TString subfigureTxt(int id) {
@@ -549,6 +583,7 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
         canvases[2]->cd();
         hRatio->Draw("same p");
         lLimit->Draw("same");
+        drawRatioArrows(hRatio, 9, XMin, XMaxRatio);
     }
 
     return ToReturn{ hExp, LegendPart, canvases };
@@ -683,6 +718,7 @@ vector<TVirtualPad *> make_ratio_rap_figure(TH1D *H1D_rap[_N_IDS_][_N_HISTOGRAMS
         canvases[2]->cd();
         gRatio->Draw("p same");
         lLimit->Draw("same");
+        drawRatioArrows(gRatio, 9, YMinRatio, YMaxRatio);
     }
 
     return canvases;

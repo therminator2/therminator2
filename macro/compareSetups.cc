@@ -713,6 +713,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
             g->SetMarkerColor(color);
             g->SetLineColor(color);
             g->Draw("p same");
+            drawRatioArrows(g, color, style.xmin, style.xmax);
         }
 
         c->cd(); // drawColumn draws the pads into the current pad
