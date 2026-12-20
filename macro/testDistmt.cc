@@ -1,6 +1,7 @@
 #include <iostream>
 #include "TString.h"
 #include "TSystem.h"
+#include "TStyle.h"
 #include "/u/harabasz/HistogramTemplate/decorate_twopanels.C"
 
 #include <vector>
@@ -13,12 +14,18 @@ using namespace std;
 
 #include "figure_distmt2.C"
 
-// Saves a figure as PNG (aFileName, ending in .png) and as EPS next to it
+// Saves a figure as PNG (aFileName, ending in .png) and as EPS next to it. The EPS on a page of the size of the canvas,
+// 20 cm for 375 pixels (one column): ROOT scales the canvas to fit the page (20 x 26 cm by default) but not the widths
+// of the lines, which in figures of several columns would otherwise come out several times thicker.
 void saveFigure(TCanvas *aCanvas, const TString &aFileName) {
     aCanvas->SaveAs(aFileName);
     TString eps = aFileName;
     if (eps.EndsWith(".png")) eps.Remove(eps.Length() - 4);
+    Float_t paperX, paperY;
+    gStyle->GetPaperSize(paperX, paperY);
+    gStyle->SetPaperSize(20. * aCanvas->GetWw() / 375, 20. * aCanvas->GetWh() / 375);
     aCanvas->SaveAs(eps + ".eps");
+    gStyle->SetPaperSize(paperX, paperY);
 }
 
 using AllSubfigures = std::map<TString, std::pair<Subfigures, Subfigures>>; // H_E (e.g. H225_E4) -> pairof(Subfigures)

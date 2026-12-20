@@ -4,8 +4,9 @@
 // figures of createParamPlots in testDistmt.cc with all productions in each panel: p_T spectra of pi- and pi+ and the
 // ratio pi-/pi+ of the m_T spectra with one column per rapidity slice, and the ratio pi-/pi+ of the rapidity
 // distributions. Upper panels: the productions (lines) and the data, lower panels: the data divided by each
-// production (markers in the colour of the production, shifted sideways a little so that they do not hide each
-// other), with the errors of the data and of the production added in quadrature. The p_T spectra at mid-rapidity also
+// production at the points of the data (lines, in the colour of the production). The productions differ in colour
+// (colour-blind safe) and, also for printing in black and white, in the open markers along their lines (all but the
+// first; the data: closed markers with error bars, not connected). The p_T spectra at mid-rapidity also
 // without the data and the lower panel (*_pt_midrap_nodata.png). Comparisons can label the productions with the final
 // radius of the SR model and write the Q^2 test of the m_T spectra (Q2_mt.txt next to the figures); those with a
 // parameter set fixed for each production have their figures in <kCompareOut>/<comparison>/.
@@ -122,9 +123,29 @@ std::vector<Comparison> comparisons()
     };
 }
 
-// Colours of the productions, in the order of the comparison
-static const Int_t kSetupColors[] = {kBlack, kRed - 4, kAzure + 2, kGreen + 2, kOrange + 1, kViolet + 1, kGray + 1};
-static const Int_t kNSetupColors = sizeof(kSetupColors) / sizeof(kSetupColors[0]);
+// Colours and markers of the productions, in the order of the comparison: the colours of Okabe and Ito (told apart
+// with the common kinds of colour blindness; without yellow, too light on white), and, to tell the productions apart
+// also in black and white, open markers along the lines, all of them solid (dash patterns are lost on the smooth curves
+// in the PNG figures, which consist of segments of 1-2 pixels): none for the first production, then circle, square,
+// triangle up, triangle down, diamond and cross
+static const char *kSetupColorCodes[] = {"#000000", "#D55E00", "#0072B2", "#009E73", "#CC79A7", "#E69F00", "#56B4E9"};
+static const Int_t kSetupMarkers[] = {0, 24, 25, 26, 32, 27, 28};
+static const Int_t kNSetupColors = sizeof(kSetupColorCodes) / sizeof(kSetupColorCodes[0]);
+static const Int_t kNSetupMarkers = sizeof(kSetupMarkers) / sizeof(kSetupMarkers[0]);
+Int_t setupColor(int s) { return TColor::GetColor(kSetupColorCodes[s % kNSetupColors]); }
+// Open marker with lines 2 pixels wide, 0 for none: ROOT encodes the width in the style number, found here with its
+// decoding (TAttMarker::GetMarkerStyleBase, GetMarkerLineWidth)
+Int_t setupMarker(int s)
+{
+    const Int_t base = kSetupMarkers[s % kNSetupMarkers];
+    if (base == 0) return 0;
+    for (Int_t style = 50; style < 200; ++style) {
+        if (TAttMarker::GetMarkerStyleBase(style) == base && TAttMarker::GetMarkerLineWidth(style) == 2) return style;
+    }
+    return base;
+}
+static const double kMarkerSize = 1.5;
+static const double kMarkerSpacing = 25; // pixels between the markers along the curves (frame 255 pixels wide)
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Parameter sets and their events
@@ -524,9 +545,8 @@ std::vector<DataPoint> dataPoints(TObject *data, double xmin, double xmax)
 
 // Ratio of the data to a production at the points of the data, with the production interpolated linearly between
 // its bin centres (as the curve is drawn) and the errors of both added in quadrature; points where one of the two bins
-// of the interpolation is empty or the error of the interpolated production exceeds 50% are left out. The points are shifted by aShift times the distance to the
-// nearest neighbouring point of the data, so that the markers of the productions do not hide each other.
-TGraphErrors *dataRatioGraph(const std::vector<DataPoint> &points, TH1D *h, double aShift)
+// of the interpolation is empty or the error of the interpolated production exceeds 50% are left out.
+TGraphErrors *dataRatioGraph(const std::vector<DataPoint> &points, TH1D *h)
 {
     TGraphErrors *g = new TGraphErrors();
     const TAxis *axis = h->GetXaxis();
@@ -541,18 +561,21 @@ TGraphErrors *dataRatioGraph(const std::vector<DataPoint> &points, TH1D *h, doub
         const double m = (1 - w1) * c0 + w1 * c1;
         const double em = TMath::Sqrt(TMath::Power((1 - w1) * h->GetBinError(b), 2) + TMath::Power(w1 * h->GetBinError(b + 1), 2));
         if (em > 0.5 * m) continue;
-        double spacing = axis->GetBinWidth(1);
-        if (points.size() > 1) {
-            spacing = TMath::Infinity();
-            if (i > 0) spacing = TMath::Min(spacing, p.x - points[i - 1].x);
-            if (i + 1 < points.size()) spacing = TMath::Min(spacing, points[i + 1].x - p.x);
-        }
         const double r = p.y / m;
         const int n = g->GetN();
-        g->SetPoint(n, p.x + aShift * spacing, r);
+        g->SetPoint(n, p.x, r);
         g->SetPointError(n, 0, r * TMath::Sqrt(TMath::Power(p.ey / p.y, 2) + TMath::Power(em / m, 2)));
     }
     return g;
+}
+
+// Solid line over the lower edge of the frame, drawn last in a pad: the PostScript of ROOT (EPS figures) keeps the dash
+// pattern of the last line drawn, also for the frames and boxes of the next pads, which then come out dashed
+void solidLine(double aXmin, double aXmax, double aY)
+{
+    TLine *line = new TLine(aXmin, aY, aXmax, aY);
+    line->SetLineStyle(1);
+    line->Draw();
 }
 
 // aWithRatio: with the lower panels (HADES / model); without them, the upper panels alone, with the x axis below them
@@ -583,12 +606,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         ratios[ix].assign(comparison.setups.size(), nullptr);
         if (col.data == nullptr) continue;
         const std::vector<DataPoint> points = dataPoints(col.data, style.xmin, style.xmax);
-        for (int ip = 0; ip < np; ++ip) {
-            const int s = present[ip];
-            // markers of the productions spread over 40% of the distance between the points of the data
-            const double shift = np > 1 ? 0.4 * (ip - 0.5 * (np - 1)) / (np - 1) : 0.;
-            ratios[ix][s] = dataRatioGraph(points, col.curves[s], shift);
-        }
+        for (int s : present) ratios[ix][s] = dataRatioGraph(points, col.curves[s]);
     }
     if (ymax <= 0) { // no bin precise enough: the highest bin of the curves
         for (const Column &col : columns) {
@@ -646,19 +664,51 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         }
 
         pads[1]->cd();
+        const double frameMax = first->GetMaximum();
+        int nMarked = 0;
+        for (int s : present) nMarked += setupMarker(s) > 0 ? 1 : 0;
+        int iMarked = 0;
         for (int s : present) {
             TH1D *h = col.curves[s];
-            h->SetLineColor(kSetupColors[s % kNSetupColors]);
+            h->SetLineColor(setupColor(s));
             h->SetLineWidth(LINE_WIDTH);
+            // marker attributes also for the legend
+            h->SetMarkerStyle(setupMarker(s));
+            h->SetMarkerColor(setupColor(s));
+            h->SetMarkerSize(kMarkerSize);
             if (h != first) h->Draw("hist c same");
+            if (setupMarker(s) > 0) {
+                // markers at every step-th bin centre (about kMarkerSpacing pixels apart), staggered between the
+                // productions so that they do not lie on each other
+                const double pixelsPerBin = 0.68 * 375 * h->GetBinWidth(1) / (style.xmax - style.xmin);
+                const int step = TMath::Max(1, TMath::Nint(kMarkerSpacing / pixelsPerBin));
+                const int offset = iMarked++ * step / nMarked;
+                TGraph *markers = new TGraph();
+                for (int i = h->FindBin(style.xmin + 1e-9) + offset; i <= h->FindBin(style.xmax - 1e-9); i += step) {
+                    const double y = h->GetBinContent(i);
+                    if (y > 0 && y <= frameMax) markers->SetPoint(markers->GetN(), h->GetBinCenter(i), y);
+                }
+                markers->SetMarkerStyle(setupMarker(s));
+                markers->SetMarkerColor(setupColor(s));
+                markers->SetMarkerSize(kMarkerSize);
+                if (markers->GetN() > 0) markers->Draw("p same");
+            }
         }
         if (col.data != nullptr) {
             if (auto *hd = dynamic_cast<TH1 *>(col.data)) hd->SetMarkerStyle(8);
             if (auto *gd = dynamic_cast<TGraph *>(col.data)) gd->SetMarkerStyle(8);
             col.data->Draw("p same");
         }
-        setOPT_text2(style.particle.Data(), style.ratioLayout ? 0.7 : 0.8, yPos(0.4761821), 0.9, yPos(0.656007),
-                     kBlack, 0.1 * textScale);
+        // Legend in the second column (in the first one if it is the only one), from legendTop down
+        const bool legendColumn = ix == TMath::Min(1, nx - 1);
+        const int nLegend = present.size() + (col.data != nullptr ? 1 : 0);
+        const double legendTop = nx > 1 ? 0.84 : 0.83, legendBottom = legendTop - 0.055 * nLegend;
+        // in a column of several, a long legend would run into the particle, which is then left out there (it is in
+        // the other columns)
+        if (!(legendColumn && nx > 1 && legendBottom < 0.6)) {
+            setOPT_text2(style.particle.Data(), style.ratioLayout ? 0.7 : 0.8, yPos(0.4761821), 0.9, yPos(0.656007),
+                         kBlack, 0.1 * textScale);
+        }
         // Range of the column at the top: with several columns of ratios on the right, aligned with the right edge of
         // the frame (the legend is on the left); in a single column on the left, the parameters on the right
         if (style.ratioLayout && nx > 1) {
@@ -675,22 +725,29 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
                 setOPT_text2(strParam, 0.55, yPos(0.85), 0.9, yPos(0.95), kBlack, 0.035 * textScale);
             }
         }
-        if (ix == TMath::Min(1, nx - 1)) {
-            const int n = present.size() + (col.data != nullptr ? 1 : 0);
-            const double y2 = nx > 1 ? 0.84 : 0.83;
-            // further left with long labels (as those with the parameters), which would otherwise leave the frame
+        if (legendColumn) {
+            // further left with long labels (as those with the parameters), which would otherwise leave the frame;
+            // the length as printed, without the TLatex commands
             bool longLabels = false;
-            for (int s : present) longLabels = longLabels || comparison.setups[s].label.Length() > 30;
+            for (int s : present) {
+                TString printed = comparison.setups[s].label;
+                printed.ReplaceAll("#it{", "").ReplaceAll("#times", "x").ReplaceAll("{", "").ReplaceAll("}", "");
+                longLabels = longLabels || printed.Length() > 22;
+            }
             const double x1 = nx > 1 ? (longLabels ? 0.42 : 0.5) : 0.25;
-            TLegend *legend = new TLegend(x1, yPos(y2 - 0.055 * n), x1 + 0.35, yPos(y2), "", "brNDC");
+            TLegend *legend = new TLegend(x1, yPos(legendBottom), x1 + 0.35, yPos(legendTop), "", "brNDC");
             legend->SetBorderSize(0);
             legend->SetFillStyle(0);
             legend->SetTextFont(42);
             legend->SetTextSize(0.035 * textScale);
-            for (int s : present) legend->AddEntry(col.curves[s], comparison.setups[s].label, "l");
+            for (int s : present) {
+                legend->AddEntry(col.curves[s], comparison.setups[s].label, setupMarker(s) > 0 ? "lp" : "l");
+            }
             if (col.data != nullptr) legend->AddEntry(col.data, "HADES", "p");
             legend->Draw();
         }
+
+        solidLine(style.xmin, style.xmax, 0);
 
         if (!aWithRatio) {
             c->cd();
@@ -700,21 +757,24 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         }
 
         pads[2]->cd();
-        TLine *one = new TLine(style.xmin, 1, style.xmax, 1);
-        one->SetLineStyle(2);
+        TLine *one = new TLine(style.xmin, 1, style.xmax, 1); // solid: not taken for a production
         one->SetLineColor(kGray + 2);
         one->Draw();
+        // Ratios as lines in the colour of the productions with their markers at the points, without the errors (a
+        // single point of the first production, without markers, as an x)
         for (int s : present) {
             TGraphErrors *g = ratios[ix][s];
             if (g == nullptr || g->GetN() == 0) continue;
-            const Int_t color = kSetupColors[s % kNSetupColors];
-            g->SetMarkerStyle(20);
-            g->SetMarkerSize(0.8);
-            g->SetMarkerColor(color);
+            const Int_t color = setupColor(s);
             g->SetLineColor(color);
-            g->Draw("p same");
+            g->SetLineWidth(LINE_WIDTH);
+            g->SetMarkerStyle(setupMarker(s) > 0 ? setupMarker(s) : 5);
+            g->SetMarkerSize(kMarkerSize);
+            g->SetMarkerColor(color);
+            g->Draw(g->GetN() == 1 ? "px same" : (setupMarker(s) > 0 ? "lpx same" : "lx same"));
             drawRatioArrows(g, color, style.xmin, style.xmax);
         }
+        solidLine(style.xmin, style.xmax, kRatioMin);
 
         c->cd(); // drawColumn draws the pads into the current pad
         drawColumn(pads[1], pads[2], ix, nx);
