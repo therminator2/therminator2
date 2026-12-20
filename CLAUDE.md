@@ -82,12 +82,16 @@ updated when Coulomb defaults there change.
    (`*_rapslices.png`: p_T of π⁻ and π⁺, π⁻/π⁺ of m_T) and the π⁻/π⁺ rapidity ratio.
    Reads `<set>/events.root` if merged, otherwise the job directories. Writes only figures and `hists2.root` under
    `outName`; input files are opened read-only. All figures of the plotting macros (also `compareSetups.cc`,
-   `drawQ2result_*.cc`) are saved as PNG and EPS (`saveFigure` in `testDistmt.cc`).
+   `drawQ2result_*.cc`) are saved as PNG and EPS (`saveFigure` in `testDistmt.cc`; the EPS page has the size of the
+   canvas, 20 cm per 375 pixels, otherwise ROOT shrinks wide canvases but not their line widths).
 4. `macro/compareSetups.cc` (from `macro/`: `root -l -b -q 'compareSetups.cc("duration")'`, or `"all"`, optionally
    with parameter sets `"H225_E0_D4,..."`): productions with different afterburner settings in one figure per parameter
-   set (same figures as the per-set ones of `testDistmt.cc`, lower panels: HADES / model for each production, markers
-   in the colour of its curve, in the fixed range 0–2.2 of all lower panels, `kRatioMin`/`kRatioMax` of
-   `figure_distmt2.C`, shared with `testDistmt.cc`, points outside it marked by arrows (`drawRatioArrows`); p_T spectra at mid-rapidity also without data and lower panel,
+   set (same figures as the per-set ones of `testDistmt.cc`; the productions in Okabe–Ito colours and, for black and
+   white and colour-blind readers, all but the first with open markers of their own shape along solid lines — dash
+   patterns are lost on the smooth curves in PNG; HADES closed markers with error bars; lower panels: HADES / model
+   for each production as a line with its markers, without errors, in the fixed range 0–2.2 of all lower panels,
+   `kRatioMin`/`kRatioMax` of `figure_distmt2.C`, shared with `testDistmt.cc`, points outside it marked by arrows
+   (`drawRatioArrows`); p_T spectra at mid-rapidity also without data and lower panel,
    `*_pt_midrap_nodata.png`), in `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons
    (`duration`, `stepsize`, `spectators`, `extrapolation` of case B, and `cases`: A, B and C with 1000 steps, each with
    its main parameter set of `submitNoNumpy.py` (`Setup::set`; one set of figures, in `cases/`), labelled by
