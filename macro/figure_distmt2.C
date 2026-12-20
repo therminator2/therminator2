@@ -73,7 +73,6 @@ static const TString rapName[_N_RAP_] = {"-0.05 < y < 0.05","0.15 < y < 0.25","0
 static const TString expFilePtName[2] = {"pim_Standard_20PrecMinEff_25MeVBins_test.root", "pip_Standard_20PrecMinEff_25MeVBin_news.root"};
 static const Int_t expRapBinPt[_N_RAP_] = {6, 8, 10, 4, 2};
 TString graphNamePt(int j) { return Form("Pt_Corr_pim_y%d_mult3", expRapBinPt[j]); }
-static const string colorHex[_N_HISTOGRAMS_] = {gROOT->GetColor(15)->AsHexString(),"#ff6666","#0099cc","#ffcc00","#6666ff","#669966","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff"};
 
 static const int rapBins = 80;
 static const double rapMin = -4;
@@ -116,6 +115,111 @@ void drawRatioArrows(const TH1 *aRatio, Int_t aColor, double aXmin, double aXmax
 }
 
 static const Int_t LINE_WIDTH = 3;
+
+// Colours and markers of the curves (components of a spectrum, productions in compareSetups.cc): the colours of Okabe
+// and Ito (told apart with the common kinds of colour blindness; without yellow, too light on white), and, to tell the
+// curves apart also in black and white, open markers along the lines, all of them solid (dash patterns are lost on the
+// smooth curves in the PNG figures, which consist of segments of 1-2 pixels): none for the first curve (the total,
+// the first production), then circle, square, triangle up, triangle down, diamond and cross. The data: closed markers
+// with error bars, not connected.
+static const char *kCurveColorCodes[] = {"#000000", "#D55E00", "#0072B2", "#009E73", "#CC79A7", "#E69F00", "#56B4E9"};
+static const Int_t kCurveMarkers[] = {0, 24, 25, 26, 32, 27, 28};
+static const Int_t kNCurveColors = sizeof(kCurveColorCodes) / sizeof(kCurveColorCodes[0]);
+static const Int_t kNCurveMarkers = sizeof(kCurveMarkers) / sizeof(kCurveMarkers[0]);
+static const double kCurveMarkerSize = 1.5;
+static const double kCurveMarkerSpacing = 25; // pixels between the markers along a curve (frame 255 pixels wide)
+
+Int_t curveColor(int i) { return TColor::GetColor(kCurveColorCodes[i % kNCurveColors]); }
+
+// Open marker with lines 2 pixels wide, 0 for none: ROOT encodes the width in the style number, found here with its
+// decoding (TAttMarker::GetMarkerStyleBase, GetMarkerLineWidth)
+Int_t curveMarker(int i)
+{
+    const Int_t base = kCurveMarkers[i % kNCurveMarkers];
+    if (base == 0) return 0;
+    for (Int_t style = 50; style < 200; ++style) {
+        if (TAttMarker::GetMarkerStyleBase(style) == base && TAttMarker::GetMarkerLineWidth(style) == 2) return style;
+    }
+    return base;
+}
+
+// Line and marker attributes of curve i (the markers also for the legend, option "lp" with a marker)
+void setCurveStyle(TH1 *h, int i)
+{
+    h->SetLineColor(curveColor(i));
+    h->SetLineStyle(1);
+    h->SetLineWidth(LINE_WIDTH);
+    h->SetMarkerStyle(curveMarker(i));
+    h->SetMarkerColor(curveColor(i));
+    h->SetMarkerSize(kCurveMarkerSize);
+}
+
+// Markers of curve i along the histogram h drawn in the current pad, at every step-th bin centre (about
+// kCurveMarkerSpacing pixels apart in a frame of 255 pixels from aXmin to aXmax), staggered between the aNMarked curves
+// with markers (aRank: the place among them) so that they do not lie on each other; only bins inside the frame (aYmin,
+// aYmax] and with a positive content
+void drawCurveMarkers(TH1 *h, int i, int aRank, int aNMarked, double aXmin, double aXmax, double aYmin, double aYmax)
+{
+    if (curveMarker(i) <= 0 || aNMarked <= 0) return;
+    const double pixelsPerBin = 0.68 * 375 * h->GetBinWidth(1) / (aXmax - aXmin);
+    const int step = TMath::Max(1, TMath::Nint(kCurveMarkerSpacing / pixelsPerBin));
+    const int offset = aRank * step / aNMarked;
+    TGraph *markers = new TGraph();
+    for (int b = h->FindBin(aXmin + 1e-9) + offset; b <= h->FindBin(aXmax - 1e-9); b += step) {
+        const double y = h->GetBinContent(b);
+        if (y > 0 && y > aYmin && y <= aYmax) markers->SetPoint(markers->GetN(), h->GetBinCenter(b), y);
+    }
+    markers->SetMarkerStyle(curveMarker(i));
+    markers->SetMarkerColor(curveColor(i));
+    markers->SetMarkerSize(kCurveMarkerSize);
+    if (markers->GetN() > 0) markers->Draw("p same");
+}
+
+// Model h at x, interpolated linearly between its bin centres (as the curve is drawn), with its error (aValue,
+// aError); false where x is outside the bin centres, one of the two bins is empty or the error exceeds 50%: a ratio to
+// the model is then left out (with the statistics of the model, the ratio would only show its fluctuations)
+bool interpolateModel(const TH1 *h, double x, double &aValue, double &aError)
+{
+    const TAxis *axis = h->GetXaxis();
+    if (x < axis->GetBinCenter(1) || x >= axis->GetBinCenter(h->GetNbinsX())) return false;
+    int b = axis->FindFixBin(x);
+    if (x < axis->GetBinCenter(b)) --b;
+    const double c0 = h->GetBinContent(b), c1 = h->GetBinContent(b + 1);
+    if (!(c0 > 0) || !(c1 > 0)) return false;
+    const double w1 = (x - axis->GetBinCenter(b)) / (axis->GetBinCenter(b + 1) - axis->GetBinCenter(b));
+    aValue = (1 - w1) * c0 + w1 * c1;
+    aError = TMath::Sqrt(TMath::Power((1 - w1) * h->GetBinError(b), 2) + TMath::Power(w1 * h->GetBinError(b + 1), 2));
+    return aError <= 0.5 * aValue;
+}
+
+// Ratio data / model aRatio as a line in the colour of the model (curve 0, without markers; a single point as an x),
+// with arrows for the points outside the range of the lower panels, in the current pad, from aXmin to aXmax, over a
+// solid grey line at 1 (solid: not taken for a curve)
+void drawModelRatio(TGraph *aRatio, double aXmin, double aXmax)
+{
+    TLine *one = new TLine(aXmin, 1, aXmax, 1);
+    one->SetLineColor(kGray + 2);
+    one->Draw();
+    aRatio->SetLineColor(curveColor(0));
+    aRatio->SetLineWidth(LINE_WIDTH);
+    aRatio->SetMarkerStyle(5);
+    aRatio->SetMarkerColor(curveColor(0));
+    aRatio->SetMarkerSize(kCurveMarkerSize);
+    if (aRatio->GetN() > 0) aRatio->Draw(aRatio->GetN() == 1 ? "p same" : "l same");
+    drawRatioArrows(aRatio, curveColor(0), aXmin, aXmax);
+}
+
+// The same for a histogram of ratios (empty bins: no ratio)
+void drawModelRatio(const TH1 *aRatio, double aXmin, double aXmax)
+{
+    TGraph *g = new TGraph();
+    g->SetName(TString(aRatio->GetName()) + "_graph");
+    for (int b = 1; b <= aRatio->GetNbinsX(); ++b) {
+        const double x = aRatio->GetBinCenter(b), y = aRatio->GetBinContent(b);
+        if (y != 0 && x >= aXmin && x <= aXmax) g->SetPoint(g->GetN(), x, y);
+    }
+    drawModelRatio(g, aXmin, aXmax);
+}
 
 int indexOf(int size, const int *arr, int elem)
 {
@@ -306,7 +410,7 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
 
     vector<TVirtualPad *> canvases = decorate_twopanels(H1D[id][0][j], hRatioPrimer, "hist c", xtitle, ytitle, "Exp / Model ratio", false, 1, 0, 1001, H1D[id][0][j]->GetMaximum(), H1D[id][0][j]->GetMinimum(), 0.1);
     H1D[id][0][j]->SetTitle(titles(ids[id],0)); // has been erased in the decorate_twopanels function
-    H1D[id][0][j]->SetLineWidth(LINE_WIDTH);
+    setCurveStyle(H1D[id][0][j], 0);
     if (isPt) {
         // The labels of the linear axis are up to 5 characters wide (0.025): with the offset 1.2 of decorate_twopanels
         // the subscript of the y axis title runs into them (1.45 is still not enough for pi+)
@@ -347,12 +451,25 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
     LegendPart->SetFillStyle(1001);
     LegendPart->SetTextSize(0.025);
     LegendPart->SetName("LegendPart");
-    for(Int_t i=0; i<=maxHist(ids[id]); i++)
-        LegendPart->AddEntry(H1D[id][i][j], H1D[id][i][j]->GetTitle(), "l");
+    // the markers smaller than on the curves: the entries of this legend are close together
+    for(Int_t i=0; i<=maxHist(ids[id]); i++) {
+        TGraph *entry = new TGraph();
+        H1D[id][i][j]->TAttLine::Copy(*entry);
+        H1D[id][i][j]->TAttMarker::Copy(*entry);
+        entry->SetMarkerSize(1.0);
+        LegendPart->AddEntry(entry, H1D[id][i][j]->GetTitle(), curveMarker(i) > 0 ? "lp" : "l");
+    }
 
-    // Histograms
-    for (int i = 1; i <= maxHist(ids[id]); ++i)
+    // Histograms, the components with their markers (x range of the frame: that of the total, from decorate_twopanels;
+    // y range: from its minimum, the lower edge with the logarithmic scale, to its maximum)
+    TAxis *xTotal = H1D[id][0][j]->GetXaxis();
+    const double xFrameMin = xTotal->GetBinLowEdge(xTotal->GetFirst()), xFrameMax = xTotal->GetBinUpEdge(xTotal->GetLast());
+    const double yFrameMin = canvases[1]->GetLogy() ? H1D[id][0][j]->GetMinimum() : 0;
+    for (int i = 1; i <= maxHist(ids[id]); ++i) {
         H1D[id][i][j]->Draw("c hist SAME");
+        drawCurveMarkers(H1D[id][i][j], i, i - 1, maxHist(ids[id]), xFrameMin, xFrameMax, yFrameMin,
+                         H1D[id][0][j]->GetMaximum());
+    }
 
     TH1D *hExp = hExpIn;
 
@@ -375,9 +492,6 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
         TPaveText *paraText = setOPT_text2(strParam,0.6,0.6,0.7,0.7,kBlack,0.035);
 
         int getNBins = hExp->GetNbinsX();
-        TLine *lLimit = new TLine(XMin,1,XMax,1);
-        lLimit->SetLineStyle(9);
-        lLimit->SetLineColor(2);
         TString strPt = "" ;
         if (isPt) {
            strPt = "_pt";
@@ -398,28 +512,20 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
         hRatio->GetXaxis()->SetLabelSize(0.06);
         hRatio->GetYaxis()->SetLabelSize(0.06);
 
-        hRatio->SetMarkerStyle(20);
-        hRatio->SetMarkerColor(9);
-
         for(int i = 1; i <= getNBins; i++)
         {
             double yExp = hExp->GetBinContent(i);
             double xExp = hExp->GetBinCenter(i);
-            double yModel = H1D[id][0][j]->Interpolate(xExp);
-            double ratio = yExp/yModel;
-            if(yModel > 0)
-                hRatio->SetBinContent(i,ratio);
+            double yModel, eModel;
+            if (yExp > 0 && interpolateModel(H1D[id][0][j], xExp, yModel, eModel))
+                hRatio->SetBinContent(i, yExp/yModel);
         }
 
         if(id == 2)
             hRatio->GetXaxis()->SetRangeUser(XMin,XMax);
 
         canvases[2]->cd();
-        hRatio->Draw("same p");
-        lLimit->Draw("same");
-        // x range of the lower panel: that of the model histogram (decorate_twopanels)
-        TAxis *xModel = H1D[id][0][j]->GetXaxis();
-        drawRatioArrows(hRatio, 9, xModel->GetBinLowEdge(xModel->GetFirst()), xModel->GetBinUpEdge(xModel->GetLast()));
+        drawModelRatio(hRatio, xFrameMin, xFrameMax); // x range of the lower panel: that of the upper one
     }
 
     if (isPt) {
@@ -512,7 +618,7 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
 
     vector<TVirtualPad *> canvases = decorate_twopanels(hModel, hPrimer, "hist c", xtitle, pionRatioName, "Exp / Model ratio", false, 1, 0, 1001, hModel->GetMaximum(), hModel->GetMinimum(), 0.1);
     hModel->SetTitle(pionRatioName + " (total)"); // has been erased in the decorate_twopanels function
-    hModel->SetLineWidth(LINE_WIDTH);
+    setCurveStyle(hModel, 0);
     hModel->SetMaximum(1.3 * maxRatio);
     hModel->SetMinimum(0);
     hModel->GetYaxis()->ChangeLabelByValue(0., -1, -1, 31); // above the lower edge, not cut by the lower panel
@@ -547,9 +653,6 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
         TPaveText *paraText = setOPT_text2(strParam,0.6,0.6,0.7,0.7,kBlack,0.035);
 
         int getNBins = hExp->GetNbinsX();
-        TLine *lLimit = new TLine(XMin,1,XMaxRatio,1);
-        lLimit->SetLineStyle(9);
-        lLimit->SetLineColor(2);
         TH1D *hRatio = new TH1D(Form("hRatio_%s_%s_%s",subdir.Data(),txtid.Data(),rapRange.Data())," ;m_{T} - m_{0} [MeV/c^{2}];Exp / Model ratio",
                 getNBins,hExp->GetXaxis()->GetXmin(),hExp->GetXaxis()->GetXmax());
 
@@ -566,24 +669,19 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
         hRatio->GetXaxis()->SetLabelSize(0.06);
         hRatio->GetYaxis()->SetLabelSize(0.06);
 
-        hRatio->SetMarkerStyle(20);
-        hRatio->SetMarkerColor(9);
-
         // Double ratio (pi-/pi+)_exp / (pi-/pi+)_model
         for(int i = 1; i <= getNBins; i++)
         {
             double yExp = hExp->GetBinContent(i);
             double xExp = hExp->GetBinCenter(i);
-            double yModel = hModel->Interpolate(xExp);
-            if(yExp > 0 && yModel > 0)
-                hRatio->SetBinContent(i,yExp/yModel);
+            double yModel, eModel;
+            if (yExp > 0 && interpolateModel(hModel, xExp, yModel, eModel))
+                hRatio->SetBinContent(i, yExp/yModel);
         }
         hRatio->GetXaxis()->SetRangeUser(XMin,XMaxRatio);
 
         canvases[2]->cd();
-        hRatio->Draw("same p");
-        lLimit->Draw("same");
-        drawRatioArrows(hRatio, 9, XMin, XMaxRatio);
+        drawModelRatio(hRatio, XMin, XMaxRatio);
     }
 
     return ToReturn{ hExp, LegendPart, canvases };
@@ -670,7 +768,7 @@ vector<TVirtualPad *> make_ratio_rap_figure(TH1D *H1D_rap[_N_IDS_][_N_HISTOGRAMS
     hPrimer->GetXaxis()->SetRangeUser(YMinRatio, YMaxRatio);
     vector<TVirtualPad *> canvases = decorate_twopanels(hModel, hPrimer, "hist c", xtitle, pionRatioName, "Exp / Model ratio", false, 1, 0, 1001, hModel->GetMaximum(), hModel->GetMinimum(), 0.1);
     hModel->SetTitle(pionRatioName + " (total)"); // has been erased in the decorate_twopanels function
-    hModel->SetLineWidth(LINE_WIDTH);
+    setCurveStyle(hModel, 0);
     hModel->SetMaximum(2.0 * maxRatio); // the ratio is flat in y: room above it for the labels
     hModel->SetMinimum(0);
     hModel->GetYaxis()->ChangeLabelByValue(0., -1, -1, 31); // above the lower edge, not cut by the lower panel
@@ -700,25 +798,17 @@ vector<TVirtualPad *> make_ratio_rap_figure(TH1D *H1D_rap[_N_IDS_][_N_HISTOGRAMS
 
     if (gExp != nullptr)
     {
-        TLine *lLimit = new TLine(YMinRatio,1,YMaxRatio,1);
-        lLimit->SetLineStyle(9);
-        lLimit->SetLineColor(2);
-
         // Double ratio (pi-/pi+)_exp / (pi-/pi+)_model at the experimental points
         TGraph *gRatio = new TGraph();
         gRatio->SetName(Form("gRatio_rap_%s_%s",subdir.Data(),txtid.Data()));
-        gRatio->SetMarkerStyle(20);
-        gRatio->SetMarkerColor(9);
         for (int i = 0; i < gExp->GetN(); ++i) {
-            double yModel = hModel->Interpolate(gExp->GetX()[i]);
-            if (yModel > 0)
+            double yModel, eModel;
+            if (interpolateModel(hModel, gExp->GetX()[i], yModel, eModel))
                 gRatio->SetPoint(gRatio->GetN(), gExp->GetX()[i], gExp->GetY()[i] / yModel);
         }
 
         canvases[2]->cd();
-        gRatio->Draw("p same");
-        lLimit->Draw("same");
-        drawRatioArrows(gRatio, 9, YMinRatio, YMaxRatio);
+        drawModelRatio(gRatio, YMinRatio, YMaxRatio);
     }
 
     return canvases;
@@ -815,10 +905,7 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
             H1D_rap[id][m]->SetTitle(titles(ids[id],m));
             setTH1(H1D_rap[id][m],"#it{y}","d#it{N}/d#it{y}",m+1);
             H1D_rap[id][m]->GetXaxis()->SetNdivisions(507);
-            H1D_rap[id][m]->SetLineColor(TColor::GetColor(colorHex[m].c_str()));
-            H1D_rap[id][m]->SetMarkerColor(TColor::GetColor(colorHex[m].c_str()));
-            H1D_rap[id][m]->SetMarkerStyle(1);
-            H1D_rap[id][m]->SetLineWidth(LINE_WIDTH);
+            setCurveStyle(H1D_rap[id][m], m);
             for(int i = 0; i < _N_RAP_;i++)
             {
                 if (m == 0) {
@@ -833,17 +920,11 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
                 H1D[id][m][i]->SetTitle(titles(ids[id],m));
                 setTH1(H1D[id][m][i],xtitle,ytitle,m+1);
                 H1D[id][m][i]->GetXaxis()->SetNdivisions(507);
-                H1D[id][m][i]->SetLineColor(TColor::GetColor(colorHex[m].c_str()));
-                H1D[id][m][i]->SetMarkerColor(TColor::GetColor(colorHex[m].c_str()));
-                H1D[id][m][i]->SetMarkerStyle(1);
-                H1D[id][m][i]->SetLineWidth(LINE_WIDTH);
+                setCurveStyle(H1D[id][m][i], m);
                 H1D_pt[id][m][i]->SetTitle(titles(ids[id],m));
                 setTH1(H1D_pt[id][m][i],xtitle_pt,ytitle_pt,m+1);
                 H1D_pt[id][m][i]->GetXaxis()->SetNdivisions(507);
-                H1D_pt[id][m][i]->SetLineColor(TColor::GetColor(colorHex[m].c_str()));
-                H1D_pt[id][m][i]->SetMarkerColor(TColor::GetColor(colorHex[m].c_str()));
-                H1D_pt[id][m][i]->SetMarkerStyle(1);
-                H1D_pt[id][m][i]->SetLineWidth(LINE_WIDTH);
+                setCurveStyle(H1D_pt[id][m][i], m);
             }
         }
     }

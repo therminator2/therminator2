@@ -123,29 +123,8 @@ std::vector<Comparison> comparisons()
     };
 }
 
-// Colours and markers of the productions, in the order of the comparison: the colours of Okabe and Ito (told apart
-// with the common kinds of colour blindness; without yellow, too light on white), and, to tell the productions apart
-// also in black and white, open markers along the lines, all of them solid (dash patterns are lost on the smooth curves
-// in the PNG figures, which consist of segments of 1-2 pixels): none for the first production, then circle, square,
-// triangle up, triangle down, diamond and cross
-static const char *kSetupColorCodes[] = {"#000000", "#D55E00", "#0072B2", "#009E73", "#CC79A7", "#E69F00", "#56B4E9"};
-static const Int_t kSetupMarkers[] = {0, 24, 25, 26, 32, 27, 28};
-static const Int_t kNSetupColors = sizeof(kSetupColorCodes) / sizeof(kSetupColorCodes[0]);
-static const Int_t kNSetupMarkers = sizeof(kSetupMarkers) / sizeof(kSetupMarkers[0]);
-Int_t setupColor(int s) { return TColor::GetColor(kSetupColorCodes[s % kNSetupColors]); }
-// Open marker with lines 2 pixels wide, 0 for none: ROOT encodes the width in the style number, found here with its
-// decoding (TAttMarker::GetMarkerStyleBase, GetMarkerLineWidth)
-Int_t setupMarker(int s)
-{
-    const Int_t base = kSetupMarkers[s % kNSetupMarkers];
-    if (base == 0) return 0;
-    for (Int_t style = 50; style < 200; ++style) {
-        if (TAttMarker::GetMarkerStyleBase(style) == base && TAttMarker::GetMarkerLineWidth(style) == 2) return style;
-    }
-    return base;
-}
-static const double kMarkerSize = 1.5;
-static const double kMarkerSpacing = 25; // pixels between the markers along the curves (frame 255 pixels wide)
+// Colours and markers of the productions, in the order of the comparison: curveColor and curveMarker of
+// figure_distmt2.C (none for the first production)
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Parameter sets and their events
@@ -545,22 +524,14 @@ std::vector<DataPoint> dataPoints(TObject *data, double xmin, double xmax)
 
 // Ratio of the data to a production at the points of the data, with the production interpolated linearly between
 // its bin centres (as the curve is drawn) and the errors of both added in quadrature; points where one of the two bins
-// of the interpolation is empty or the error of the interpolated production exceeds 50% are left out.
+// of the interpolation is empty or the error of the interpolated production exceeds 50% are left out
+// (interpolateModel of figure_distmt2.C).
 TGraphErrors *dataRatioGraph(const std::vector<DataPoint> &points, TH1D *h)
 {
     TGraphErrors *g = new TGraphErrors();
-    const TAxis *axis = h->GetXaxis();
-    for (size_t i = 0; i < points.size(); ++i) {
-        const DataPoint &p = points[i];
-        if (p.x < axis->GetBinCenter(1) || p.x >= axis->GetBinCenter(h->GetNbinsX())) continue;
-        int b = axis->FindFixBin(p.x);
-        if (p.x < axis->GetBinCenter(b)) --b;
-        const double c0 = h->GetBinContent(b), c1 = h->GetBinContent(b + 1);
-        if (!(c0 > 0) || !(c1 > 0)) continue;
-        const double w1 = (p.x - axis->GetBinCenter(b)) / (axis->GetBinCenter(b + 1) - axis->GetBinCenter(b));
-        const double m = (1 - w1) * c0 + w1 * c1;
-        const double em = TMath::Sqrt(TMath::Power((1 - w1) * h->GetBinError(b), 2) + TMath::Power(w1 * h->GetBinError(b + 1), 2));
-        if (em > 0.5 * m) continue;
+    for (const DataPoint &p : points) {
+        double m, em;
+        if (!interpolateModel(h, p.x, m, em)) continue;
         const double r = p.y / m;
         const int n = g->GetN();
         g->SetPoint(n, p.x, r);
@@ -664,34 +635,15 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         }
 
         pads[1]->cd();
-        const double frameMax = first->GetMaximum();
         int nMarked = 0;
-        for (int s : present) nMarked += setupMarker(s) > 0 ? 1 : 0;
+        for (int s : present) nMarked += curveMarker(s) > 0 ? 1 : 0;
         int iMarked = 0;
         for (int s : present) {
             TH1D *h = col.curves[s];
-            h->SetLineColor(setupColor(s));
-            h->SetLineWidth(LINE_WIDTH);
-            // marker attributes also for the legend
-            h->SetMarkerStyle(setupMarker(s));
-            h->SetMarkerColor(setupColor(s));
-            h->SetMarkerSize(kMarkerSize);
+            setCurveStyle(h, s);
             if (h != first) h->Draw("hist c same");
-            if (setupMarker(s) > 0) {
-                // markers at every step-th bin centre (about kMarkerSpacing pixels apart), staggered between the
-                // productions so that they do not lie on each other
-                const double pixelsPerBin = 0.68 * 375 * h->GetBinWidth(1) / (style.xmax - style.xmin);
-                const int step = TMath::Max(1, TMath::Nint(kMarkerSpacing / pixelsPerBin));
-                const int offset = iMarked++ * step / nMarked;
-                TGraph *markers = new TGraph();
-                for (int i = h->FindBin(style.xmin + 1e-9) + offset; i <= h->FindBin(style.xmax - 1e-9); i += step) {
-                    const double y = h->GetBinContent(i);
-                    if (y > 0 && y <= frameMax) markers->SetPoint(markers->GetN(), h->GetBinCenter(i), y);
-                }
-                markers->SetMarkerStyle(setupMarker(s));
-                markers->SetMarkerColor(setupColor(s));
-                markers->SetMarkerSize(kMarkerSize);
-                if (markers->GetN() > 0) markers->Draw("p same");
+            if (curveMarker(s) > 0) {
+                drawCurveMarkers(h, s, iMarked++, nMarked, style.xmin, style.xmax, 0, first->GetMaximum());
             }
         }
         if (col.data != nullptr) {
@@ -741,7 +693,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
             legend->SetTextFont(42);
             legend->SetTextSize(0.035 * textScale);
             for (int s : present) {
-                legend->AddEntry(col.curves[s], comparison.setups[s].label, setupMarker(s) > 0 ? "lp" : "l");
+                legend->AddEntry(col.curves[s], comparison.setups[s].label, curveMarker(s) > 0 ? "lp" : "l");
             }
             if (col.data != nullptr) legend->AddEntry(col.data, "HADES", "p");
             legend->Draw();
@@ -765,13 +717,13 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         for (int s : present) {
             TGraphErrors *g = ratios[ix][s];
             if (g == nullptr || g->GetN() == 0) continue;
-            const Int_t color = setupColor(s);
+            const Int_t color = curveColor(s);
             g->SetLineColor(color);
             g->SetLineWidth(LINE_WIDTH);
-            g->SetMarkerStyle(setupMarker(s) > 0 ? setupMarker(s) : 5);
-            g->SetMarkerSize(kMarkerSize);
+            g->SetMarkerStyle(curveMarker(s) > 0 ? curveMarker(s) : 5);
+            g->SetMarkerSize(kCurveMarkerSize);
             g->SetMarkerColor(color);
-            g->Draw(g->GetN() == 1 ? "px same" : (setupMarker(s) > 0 ? "lpx same" : "lx same"));
+            g->Draw(g->GetN() == 1 ? "px same" : (curveMarker(s) > 0 ? "lpx same" : "lx same"));
             drawRatioArrows(g, color, style.xmin, style.xmax);
         }
         solidLine(style.xmin, style.xmax, kRatioMin);
