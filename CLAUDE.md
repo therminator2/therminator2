@@ -92,10 +92,11 @@ updated when Coulomb defaults there change.
    canvas, 20 cm per 375 pixels, otherwise ROOT shrinks wide canvases but not their line widths).
 4. `macro/compareSetups.cc` (from `macro/`: `root -l -b -q 'compareSetups.cc("duration")'`, or `"all"`, optionally
    with parameter sets `"H225_E0_D4,..."`): productions with different afterburner settings in one figure per parameter
-   set (same figures and styles as the per-set ones of `testDistmt.cc`, the productions as the curves; lower panels:
-   HADES / model for each production as a line with its markers, without errors; p_T spectra at mid-rapidity also
-   without data and lower panel,
-   `*_pt_midrap_nodata.png`), in `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons
+   set (the figures and styles of the per-set ones of `testDistmt.cc`, the productions as the curves, but the p_T
+   spectra only at mid-rapidity, the only ones published by HADES, `*_pt_midrap.png`; π⁻/π⁺ of m_T in all rapidity
+   slices; lower panels: HADES / model for each production as a line with its markers, without errors; p_T spectra at
+   mid-rapidity also without data and lower panel, `*_pt_midrap_nodata.png`), in
+   `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons
    (`duration`, `stepsize`, `spectators`, `extrapolation` of case B, and `cases`: A, B and C with 1000 steps, each with
    its main parameter set of `submitNoNumpy.py` (`Setup::set`; one set of figures, in `cases/`), labelled by
    temperature and the final radius R (last "Round" line of `AdjustRadius` in a SLURM log of the production), with the
