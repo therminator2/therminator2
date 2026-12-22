@@ -1,9 +1,9 @@
 // Comparison of productions with different settings of the Coulomb afterburner (duration of the simulation, length
 // of the time step, spectators, extrapolation of the fireball before freeze-out) or thermodynamic cases, for the same
 // parameter sets of the model. For each comparison and parameter set, in <kCompareOut>/<comparison>/<set>/, the
-// figures of createParamPlots in testDistmt.cc with all productions in each panel: p_T spectra of pi- and pi+ and the
-// ratio pi-/pi+ of the m_T spectra with one column per rapidity slice, and the ratio pi-/pi+ of the rapidity
-// distributions. Upper panels: the productions (lines) and the data, lower panels: the data divided by each
+// figures of createParamPlots in testDistmt.cc with all productions in each panel: p_T spectra of pi- and pi+ at
+// mid-rapidity (the only ones published by HADES), the ratio pi-/pi+ of the m_T spectra with one column per rapidity
+// slice, and the ratio pi-/pi+ of the rapidity distributions. Upper panels: the productions (lines) and the data, lower panels: the data divided by each
 // production at the points of the data (lines, in the colour of the production). The productions differ in colour
 // (colour-blind safe) and, also for printing in black and white, in the open markers along their lines (all but the
 // first; the data: closed markers with error bars, not connected). The p_T spectra at mid-rapidity also
@@ -846,13 +846,16 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
         }
         FigureStyle style{"#it{p}_{T} [MeV/#it{c}]", "d^{2}#it{N}/d#it{p}_{T}d#it{y} [(MeV/#it{c})^{-1}]",
                           partNames[k], PtMin, PtMax, 1.25, false};
-        drawComparisonFigure(shown, present, columns, style, strParam,
-                             outDir + "/pid" + kPionTxt[k] + "_pt_rapslices.png");
-        // mid-rapidity (the middle slice in the order of increasing y) without the data and the lower panel
-        // (more room above the curves: in a single column the legend is above the peak of the spectra)
+        // only mid-rapidity (the middle slice in the order of increasing y): the only p_T spectra published by HADES
+        // (more room above the curves: in a single column the legend is above the peak of the spectra, here with one
+        // more entry for the data)
         Column mid = columns[_N_RAP_ / 2];
-        mid.data = nullptr;
         FigureStyle styleMid = style;
+        styleMid.headroom = 2.2;
+        drawComparisonFigure(shown, present, {mid}, styleMid, strParam,
+                             outDir + "/pid" + kPionTxt[k] + "_pt_midrap.png");
+        // and without the data and the lower panel
+        mid.data = nullptr;
         styleMid.headroom = 1.9;
         drawComparisonFigure(shown, present, {mid}, styleMid, strParam,
                              outDir + "/pid" + kPionTxt[k] + "_pt_midrap_nodata.png", false);
