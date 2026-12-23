@@ -738,7 +738,6 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
             g->SetMarkerSize(kCurveMarkerSize);
             g->SetMarkerColor(color);
             g->Draw(g->GetN() == 1 ? "px same" : (curveMarker(s) > 0 ? "lpx same" : "lx same"));
-            drawRatioArrows(g, color, style.xmin, style.xmax);
         }
         solidLine(style.xmin, style.xmax, kRatioMin);
 

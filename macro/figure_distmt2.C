@@ -42,7 +42,6 @@
 #include <TGraph.h>
 #include <TGraphErrors.h>
 #include <TGraphAsymmErrors.h>
-#include <TArrow.h>
 #include <TString.h>
 #include <TObjString.h>
 #include <TSystem.h>
@@ -86,35 +85,6 @@ static const Float_t PtMaxDraw = 600;
 
 // Range of the lower panels (data / model) of all figures, also of compareSetups.cc
 static const Double_t kRatioMin = 0, kRatioMax = 2.2;
-
-// Arrow at x for a ratio y outside the range of the lower panels, pointing out of it (up above kRatioMax, down below
-// kRatioMin), in the colour of the markers, in the current pad; nothing for x outside [aXmin, aXmax], the x range of the panel
-void drawRatioArrow(double x, double y, Int_t aColor, double aXmin, double aXmax)
-{
-    if ((y <= kRatioMax && y >= kRatioMin) || x < aXmin || x > aXmax || !TMath::Finite(y)) return;
-    const bool up = y > kRatioMax;
-    const double span = kRatioMax - kRatioMin;
-    const double tip = up ? kRatioMax - 0.03 * span : kRatioMin + 0.03 * span;
-    const double tail = up ? tip - 0.25 * span : tip + 0.25 * span;
-    TArrow *arrow = new TArrow(x, tail, x, tip, 0.006, "|>");
-    arrow->SetLineColor(aColor);
-    arrow->SetFillColor(aColor);
-    arrow->SetLineWidth(2);
-    arrow->Draw();
-}
-
-void drawRatioArrows(const TGraph *aRatio, Int_t aColor, double aXmin, double aXmax)
-{
-    for (int i = 0; i < aRatio->GetN(); ++i) drawRatioArrow(aRatio->GetX()[i], aRatio->GetY()[i], aColor, aXmin, aXmax);
-}
-
-// Bins without a ratio are empty
-void drawRatioArrows(const TH1 *aRatio, Int_t aColor, double aXmin, double aXmax)
-{
-    for (int i = 1; i <= aRatio->GetNbinsX(); ++i) {
-        if (aRatio->GetBinContent(i) != 0) drawRatioArrow(aRatio->GetBinCenter(i), aRatio->GetBinContent(i), aColor, aXmin, aXmax);
-    }
-}
 
 static const Int_t LINE_WIDTH = 3;
 
@@ -244,8 +214,8 @@ double scaleToExpRatio(TH1 *aModel, const TH1 *aExp) {
 }
 
 // Ratio data / model aRatio as a line in the colour of the model (curve 0, without markers; a single point as an x),
-// with arrows for the points outside the range of the lower panels, in the current pad, from aXmin to aXmax, over a
-// solid grey line at 1 (solid: not taken for a curve)
+// in the current pad, from aXmin to aXmax, over a solid grey line at 1 (solid: not taken for a curve); points outside
+// the range of the lower panels are cut off by the frame
 void drawModelRatio(TGraph *aRatio, double aXmin, double aXmax)
 {
     TLine *one = new TLine(aXmin, 1, aXmax, 1);
@@ -257,7 +227,6 @@ void drawModelRatio(TGraph *aRatio, double aXmin, double aXmax)
     aRatio->SetMarkerColor(curveColor(0));
     aRatio->SetMarkerSize(kCurveMarkerSize);
     if (aRatio->GetN() > 0) aRatio->Draw(aRatio->GetN() == 1 ? "p same" : "l same");
-    drawRatioArrows(aRatio, curveColor(0), aXmin, aXmax);
 }
 
 // The same for a histogram of ratios (empty bins: no ratio)
