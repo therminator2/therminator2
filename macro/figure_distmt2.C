@@ -213,9 +213,28 @@ double expScaleFactor(const TH1 *aModel, const TH1 *aExp, double aXmin, double a
 // figures compare their shapes
 static const double kPionRatioNormMin = 400, kPionRatioNormMax = 600;
 static const TString kPionRatioNormText = "#splitline{model scaled to HADES}{at 400#minus600 MeV/#it{c}^{2}}";
-// The model p_T spectra compared with the data are scaled to the integral of the data in the range of the figures,
-// PtMin-PtMaxDraw
-static const TString kPtNormText = "#splitline{model scaled to the integral}{of HADES at #it{p}_{T} < 600 MeV/#it{c}}";
+// The model p_T spectra compared with the data are scaled to the data in the range of the figures, PtMin-PtMaxDraw:
+// to the same maximum (kPtScaleToMax, the highest bin of the model to the highest point of the data), else to the same
+// integral
+static const bool kPtScaleToMax = true;
+static const TString kPtNormText = kPtScaleToMax
+    ? "#splitline{model scaled to the maximum}{of HADES}"
+    : "#splitline{model scaled to the integral}{of HADES at #it{p}_{T} < 600 MeV/#it{c}}";
+
+// Factor that scales the model p_T spectrum aModel to the data aExp (kPtScaleToMax); 1 without data
+double ptScaleFactor(const TH1 *aModel, const TH1 *aExp) {
+    if (!kPtScaleToMax) return expScaleFactor(aModel, aExp, PtMin, PtMaxDraw);
+    double maxExp = 0, maxModel = 0;
+    for (int i = 1; aExp != nullptr && i <= aExp->GetNbinsX(); ++i) {
+        const double x = aExp->GetBinCenter(i);
+        if (x >= PtMin && x <= PtMaxDraw) maxExp = TMath::Max(maxExp, aExp->GetBinContent(i));
+    }
+    for (int i = 1; i <= aModel->GetNbinsX(); ++i) {
+        const double x = aModel->GetBinCenter(i);
+        if (x >= PtMin && x <= PtMaxDraw) maxModel = TMath::Max(maxModel, aModel->GetBinContent(i));
+    }
+    return maxExp > 0 && maxModel > 0 ? maxExp / maxModel : 1;
+}
 
 // Scales the model ratio aModel to the data aExp at kPionRatioNormMin-Max; returns the factor
 double scaleToExpRatio(TH1 *aModel, const TH1 *aExp) {
@@ -440,10 +459,10 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
 
     TString txtid = idToTxt(id);
 
-    // p_T spectra compared with the data: the total and its components scaled to the integral of the data in the
-    // range of the figure (the caller has written them unscaled)
+    // p_T spectra compared with the data: the total and its components scaled to the data (ptScaleFactor; the
+    // caller has written them unscaled)
     if (isPt && hExpIn != nullptr) {
-        const double factor = expScaleFactor(H1D[id][0][j], hExpIn, PtMin, PtMaxDraw);
+        const double factor = ptScaleFactor(H1D[id][0][j], hExpIn);
         for (int i = 0; i <= maxHist(ids[id]); ++i) H1D[id][i][j]->Scale(factor);
         cout << "p_T of " << txtid << ", " << subdir << ", " << rapName << ": model scaled by " << factor << endl;
     }

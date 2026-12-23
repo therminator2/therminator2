@@ -863,13 +863,13 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
         // only mid-rapidity (the middle slice in the order of increasing y): the only p_T spectra published by HADES
         // (more room above the curves: in a single column the legend is above the peak of the spectra, here with one
         // more entry for the data)
-        // The productions are scaled to the integral of the data in the range of the figure (copies: the spectra are
+        // The productions are scaled to the data (ptScaleFactor of figure_distmt2.C; copies: the spectra are
         // kept for the other comparisons and drawn unscaled without the data)
         Column mid = columns[_N_RAP_ / 2];
         Column midScaled = mid;
         for (int s : present) {
             TH1D *h = (TH1D *) mid.curves[s]->Clone(TString(mid.curves[s]->GetName()) + "_scaled");
-            const double factor = expScaleFactor(h, (TH1 *) mid.data, PtMin, PtMaxDraw);
+            const double factor = ptScaleFactor(h, (TH1 *) mid.data);
             h->Scale(factor);
             if (mid.data != nullptr) {
                 cout << "p_T of " << kPionTxt[k] << ", " << comparison.name << ", " << set << ", "
