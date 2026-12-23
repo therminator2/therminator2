@@ -71,7 +71,7 @@ static const int rapOrder[_N_RAP_] = {4, 3, 0, 1, 2};
 // ratio pi-/pi+ of the m_T spectra with one column (upper and lower panel) per rapidity slice, and the ratio pi-/pi+
 // of the rapidity distributions. The panels are the pads of figure_distmt2, also used in the figures of createPlots:
 // their own parameter text (strParam) is taken out while these figures are saved and put back afterwards, and the
-// parameters are written once, in the first column.
+// parameters are written once, in the first column (the note on the scaling of the model to the data stays only there).
 void createParamPlots(const std::pair<Subfigures, Subfigures> &subfigures, TString aOutDir, TString strParam,
                       TString set) {
     struct Figure {
@@ -110,7 +110,10 @@ void createParamPlots(const std::pair<Subfigures, Subfigures> &subfigures, TStri
             TIter next(pad_up->GetListOfPrimitives());
             while (TObject *obj = next()) {
                 TPaveText *pave = dynamic_cast<TPaveText *>(obj);
-                if (pave != nullptr && pave->GetLine(0) != nullptr && strParam == pave->GetLine(0)->GetTitle()) {
+                if (pave == nullptr || pave->GetLine(0) == nullptr) continue;
+                const TString text = pave->GetLine(0)->GetTitle();
+                if (text == strParam || (ix > 0 && (text == kPionRatioNormText || text == kPtNormText))) {
+                    // (the scaling to the data noted once, in column 0)
                     hidden.push_back(std::make_pair(pad_up, obj));
                 }
             }

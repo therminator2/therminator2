@@ -500,6 +500,7 @@ struct FigureStyle {
     double xmin, xmax;
     double headroom;
     bool ratioLayout; // labels as in make_ratio_figure (column label and particle on the right), else as in make_figure
+    TString note = ""; // in the first column, if not empty (only with the data)
 };
 
 // Points of the data (TH1 or TGraph) in [xmin, xmax] with a positive value: x, y and the error of y
@@ -673,6 +674,15 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         }
         // Parameters in the first column, legend in the second one (in the first one, below the parameters, if it is
         // the only one)
+        // note in the first column: in the upper left corner with several columns of ratios, else on the right below
+        // the particle, above the tail of the spectra (the legend may reach the middle of the frame)
+        if (ix == 0 && style.note != "" && col.data != nullptr) {
+            if (style.ratioLayout && nx > 1) {
+                setOPT_text2(style.note, 0.25, yPos(0.85), 0.45, yPos(0.95), kBlack, 0.035 * textScale)->SetTextAlign(13);
+            } else {
+                setOPT_text2(style.note, 0.5, yPos(0.33), 0.9, yPos(0.43), kBlack, 0.035 * textScale)->SetTextAlign(33);
+            }
+        }
         if (ix == 0) {
             if (nx > 1) {
                 setOPT_text2(strParam, 0.6, yPos(0.6), 0.7, yPos(0.7), kBlack, 0.035 * textScale);
@@ -852,12 +862,26 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
         // only mid-rapidity (the middle slice in the order of increasing y): the only p_T spectra published by HADES
         // (more room above the curves: in a single column the legend is above the peak of the spectra, here with one
         // more entry for the data)
+        // The productions are scaled to the integral of the data in the range of the figure (copies: the spectra are
+        // kept for the other comparisons and drawn unscaled without the data)
         Column mid = columns[_N_RAP_ / 2];
+        Column midScaled = mid;
+        for (int s : present) {
+            TH1D *h = (TH1D *) mid.curves[s]->Clone(TString(mid.curves[s]->GetName()) + "_scaled");
+            const double factor = expScaleFactor(h, (TH1 *) mid.data, PtMin, PtMaxDraw);
+            h->Scale(factor);
+            if (mid.data != nullptr) {
+                cout << "p_T of " << kPionTxt[k] << ", " << comparison.name << ", " << set << ", "
+                     << comparison.setups[s].label << ": scaled by " << factor << endl;
+            }
+            midScaled.curves[s] = h;
+        }
         FigureStyle styleMid = style;
         styleMid.headroom = 2.2;
-        drawComparisonFigure(shown, present, {mid}, styleMid, strParam,
+        styleMid.note = kPtNormText;
+        drawComparisonFigure(shown, present, {midScaled}, styleMid, strParam,
                              outDir + "/pid" + kPionTxt[k] + "_pt_midrap.png");
-        // and without the data and the lower panel
+        // and without the data and the lower panel, unscaled
         mid.data = nullptr;
         styleMid.headroom = 1.9;
         drawComparisonFigure(shown, present, {mid}, styleMid, strParam,
@@ -871,14 +895,21 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
             Column col{std::vector<TH1D *>(nSetups, nullptr),
                        expPionRatio(expFilePiM, expFilePiP, graphName[j], Form("exp_mt_ratio_%s_%s_%s", comparison.name.Data(), set.Data(), rapRange[j].Data())),
                        rapName[j]};
+            // the productions scaled to the data at kPionRatioNormMin-Max (figure_distmt2.C), to compare the shapes
             for (int s : present) {
                 TH1D *h = (TH1D *) hists[s].mt[0][j]->Clone(TString(hists[s].mt[0][j]->GetName()) + "_ratio");
                 h->Divide(hists[s].mt[1][j]);
+                const double factor = scaleToExpRatio(h, (TH1 *) col.data);
+                if (col.data != nullptr) {
+                    cout << "pi-/pi+ of m_T, " << comparison.name << ", " << set << ", " << rapRange[j] << ", "
+                         << comparison.setups[s].label << ": scaled by " << factor << endl;
+                }
                 col.curves[s] = h;
             }
             columns.push_back(col);
         }
-        FigureStyle style{"#it{m}_{T}#minus#it{m}_{0} [MeV/#it{c^{2}}]", pionRatioName, pionRatioName, XMin, XMaxRatio, 1.3, true};
+        FigureStyle style{"#it{m}_{T}#minus#it{m}_{0} [MeV/#it{c^{2}}]", pionRatioName, pionRatioName, XMin, XMaxRatio, 1.3, true,
+                          kPionRatioNormText};
         drawComparisonFigure(shown, present, columns, style, strParam,
                              outDir + "/pid" + subfigureTxt(kPionRatio) + "_mt_rapslices.png");
     }

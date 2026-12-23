@@ -194,6 +194,36 @@ bool interpolateModel(const TH1 *h, double x, double &aValue, double &aError)
     return aError <= 0.5 * aValue;
 }
 
+// Factor that scales the model aModel to the same integral as the data aExp in [aXmin, aXmax]: the ratio of the sums of
+// the data and of the model interpolated at the data points (interpolateModel, as in the lower panels) over the bins of
+// the data with centres in the range; 1 without data there
+double expScaleFactor(const TH1 *aModel, const TH1 *aExp, double aXmin, double aXmax) {
+    double sumExp = 0, sumModel = 0;
+    for (int i = 1; aExp != nullptr && i <= aExp->GetNbinsX(); ++i) {
+        const double x = aExp->GetBinCenter(i), y = aExp->GetBinContent(i);
+        double m, em;
+        if (x < aXmin || x > aXmax || !(y > 0) || !interpolateModel(aModel, x, m, em)) continue;
+        sumExp += y;
+        sumModel += m;
+    }
+    return sumExp > 0 && sumModel > 0 ? sumExp / sumModel : 1;
+}
+
+// Range of m_T - m_0 (MeV/c^2) in which the model ratios pi-/pi+ of the m_T spectra are scaled to the data, so that the
+// figures compare their shapes
+static const double kPionRatioNormMin = 400, kPionRatioNormMax = 600;
+static const TString kPionRatioNormText = "#splitline{model scaled to HADES}{at 400#minus600 MeV/#it{c}^{2}}";
+// The model p_T spectra compared with the data are scaled to the integral of the data in the range of the figures,
+// PtMin-PtMaxDraw
+static const TString kPtNormText = "#splitline{model scaled to the integral}{of HADES at #it{p}_{T} < 600 MeV/#it{c}}";
+
+// Scales the model ratio aModel to the data aExp at kPionRatioNormMin-Max; returns the factor
+double scaleToExpRatio(TH1 *aModel, const TH1 *aExp) {
+    const double factor = expScaleFactor(aModel, aExp, kPionRatioNormMin, kPionRatioNormMax);
+    aModel->Scale(factor);
+    return factor;
+}
+
 // Ratio data / model aRatio as a line in the colour of the model (curve 0, without markers; a single point as an x),
 // with arrows for the points outside the range of the lower panels, in the current pad, from aXmin to aXmax, over a
 // solid grey line at 1 (solid: not taken for a curve)
@@ -410,6 +440,13 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
 
     TString txtid = idToTxt(id);
 
+    // p_T spectra compared with the data: the total and its components scaled to the integral of the data in the
+    // range of the figure (the caller has written them unscaled)
+    if (isPt && hExpIn != nullptr) {
+        const double factor = expScaleFactor(H1D[id][0][j], hExpIn, PtMin, PtMaxDraw);
+        for (int i = 0; i <= maxHist(ids[id]); ++i) H1D[id][i][j]->Scale(factor);
+        cout << "p_T of " << txtid << ", " << subdir << ", " << rapName << ": model scaled by " << factor << endl;
+    }
     if (isPt) { // x range of both panels (decorate_twopanels transfers it to the primer, which has the same binning)
         H1D[id][0][j]->GetXaxis()->SetRangeUser(PtMin, PtMaxDraw);
         hRatioPrimer->GetXaxis()->SetRangeUser(PtMin, PtMaxDraw);
@@ -489,6 +526,7 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
     LegendPart ->Draw();
     TPaveText *partLabel = setOPT_text2(partNames[id].Data(),0.8,0.4761821,0.9,0.656007,kBlack,0.1);
     TPaveText *pt = setOPT_text2(rapName.Data(),0.25,0.85,0.45,0.95,9,0.039);
+    if (isPt && hExp != nullptr) setOPT_text2(kPtNormText, 0.25, 0.73, 0.45, 0.83, kBlack, 0.035)->SetTextAlign(13);
 
     if(id < 3 && hExp != nullptr)
     {
@@ -613,8 +651,10 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
     hModel->SetMaximum();
     hModel->SetMinimum();
 
-    // Experiment: in the bins where both spectra are measured
+    // Experiment: in the bins where both spectra are measured; the model scaled to it at kPionRatioNormMin-Max
     TH1D *hExp = expPionRatio(expFilePiM, expFilePiP, graphName, Form("%s_pid%s", graphName.Data(), txtid.Data()));
+    const double factor = scaleToExpRatio(hModel, hExp);
+    if (hExp != nullptr) cout << "pi-/pi+ of m_T, " << subdir << ", " << rapName << ": model scaled by " << factor << endl;
     double maxRatio = TMath::Max(hModel->GetMaximum(), maxWithError(hExp));
 
     // Own primer of the lower panel, with the narrower m_T range (hRatioPrimer is shared by all the figures)
@@ -646,6 +686,7 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
     if (hExp != nullptr) {
         hExp->SetMarkerStyle(8);
         hExp->Draw("p same");
+        setOPT_text2(kPionRatioNormText, 0.25, 0.85, 0.45, 0.95, kBlack, 0.035)->SetTextAlign(13);
     }
     LegendPart ->Draw();
     TPaveText *partLabel = setOPT_text2(pionRatioName.Data(),0.7,0.4761821,0.9,0.656007,kBlack,0.1);
@@ -1065,14 +1106,16 @@ std::pair<Subfigures, Subfigures> figure_distmt2(TString aEventDir, Int_t aEvent
             subfigures.first[id][j] = result.canvases;            
 
             if (id < 2) { // p_T spectra of pions
-                TH1D *hExpPt = readExpSpectrum(expFilePt[id], graphNamePt(j));
-                result = make_figure(id, j, H1D_pt, hRatioPrimerPt, xtitle_pt, ytitle_pt, rapRange[j], rapName[j], param.ToString(), nullptr, "",
-                        strParam, aOutDir, hExpPt);
+                // written before make_figure, which scales them to the data
                 out->cd();
                 for (int i = 0; i <= maxHist(ids[id]); ++i) {
                    // H1D_pt[id][i][j]->Write(Form("H0_pt_pid%s_%s",txtid.Data(),rapRange[j].Data()));
                     H1D_pt[id][i][j]->Write();
                 }
+                TH1D *hExpPt = readExpSpectrum(expFilePt[id], graphNamePt(j));
+                result = make_figure(id, j, H1D_pt, hRatioPrimerPt, xtitle_pt, ytitle_pt, rapRange[j], rapName[j], param.ToString(), nullptr, "",
+                        strParam, aOutDir, hExpPt);
+                out->cd();
                 if (result.hExp != nullptr) {
                     result.hExp->Write(Form("Graph_pt_from_exp_%s_pid%s", rapRange[j].Data(), txtid.Data()));
                 }
