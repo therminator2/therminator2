@@ -3,12 +3,13 @@
 // parameter sets of the model. For each comparison and parameter set, in <kCompareOut>/<comparison>/<set>/, the
 // figures of createParamPlots in testDistmt.cc with all productions in each panel: p_T spectra of pi- and pi+ at
 // mid-rapidity (the only ones published by HADES), the ratio pi-/pi+ of the m_T spectra with one column per rapidity
-// slice, and the ratio pi-/pi+ of the rapidity distributions. Upper panels: the productions (lines) and the data, lower panels: the data divided by each
-// production at the points of the data (lines, in the colour of the production). The productions differ in colour
-// (colour-blind safe) and, also for printing in black and white, in the open markers along their lines (all but the
-// first; the data: closed markers with error bars, not connected). The p_T spectra at mid-rapidity also
-// without the data and the lower panel (*_pt_midrap_nodata.png). Comparisons can label the productions with the final
-// radius of the SR model and write the Q^2 test of the m_T spectra (Q2_mt.txt next to the figures); those with a
+// slice, and the ratio pi-/pi+ of the rapidity distributions. Upper panels: the productions (lines) and the data,
+// lower panels: the data divided by each production at the points of the data (lines, in the colour of the
+// production). The productions differ in colour (colour-blind safe) and, also for printing in black and white, in the
+// open markers along their lines (all but the first; the data: closed markers with error bars, not connected). The p_T
+// spectra at mid-rapidity and the ratio pi-/pi+ of the rapidity distributions also without the data and the lower
+// panel (*_pt_midrap_nodata.png, *_y_nodata.png). Comparisons can label the productions with the final radius of the
+// SR model and write the Q^2 test of the m_T spectra (Q2_mt.txt next to the figures); those with a
 // parameter set fixed for each production have their figures in <kCompareOut>/<comparison>/.
 //
 // Run from macro/, where the experimental data files are (see CLAUDE.md):
@@ -96,7 +97,9 @@ std::vector<Comparison> comparisons()
         {"spectators",
          {noEM,
           {"With spectators", setupDir("B", 1000, "01", "110.9", flowRest, "useExtrapSpec", "e")},
-          {"Without spectators", setupDir("B", 1000, "01", "110.9", flowRest, "noSpec", "e")}},
+          // for the time being the production without spectators with the fireball extrapolated with the own
+          // velocity of the particles (to be replaced by setupDir("B", 1000, "01", "110.9", flowRest, "nopSpec", "e"))
+          {"Without spectators", setupDir("B", 1000, "01", "110.9", "exptrapFireball", "nopSpec", "e")}},
          0, kTempCaseB},
         // Extrapolation of the fireball before freeze-out, with 1000 steps of 0.1 fm/c
         {"extrapolation",
@@ -891,6 +894,10 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
         }
         FigureStyle style{"#it{y}_{cm}", pionRatioName, pionRatioName, YMinRatio, YMaxRatio, 2.4, true};
         drawComparisonFigure(shown, present, {col}, style, strParam, outDir + "/pid" + subfigureTxt(kPionRatio) + "_y.png");
+        // and without the data and the lower panel
+        col.data = nullptr;
+        drawComparisonFigure(shown, present, {col}, style, strParam,
+                             outDir + "/pid" + subfigureTxt(kPionRatio) + "_y_nodata.png", false);
     }
 }
 
