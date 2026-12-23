@@ -85,7 +85,8 @@ updated when Coulomb defaults there change.
    lost on the smooth curves in PNG; HADES closed markers with error bars; lower panels: data / model as lines, leaving
    out points where the model is empty or uncertain by more than 50%, in the fixed range 0–2.2 (`kRatioMin`/
    `kRatioMax`), points outside it marked by arrows. These helpers (`curveColor`, `curveMarker`, `drawCurveMarkers`,
-   `drawModelRatio`, `interpolateModel`, `drawRatioArrows`) are in `figure_distmt2.C`, shared by both macros.
+   `drawModelRatio`, `interpolateModel`, `drawRatioArrows`) are in `figure_distmt2.C`, shared by both macros. The p_T
+   axes of all figures end at 600 MeV/c (`PtMaxDraw`; the spectra are filled up to `PtMax` = 1000).
    Reads `<set>/events.root` if merged, otherwise the job directories. Writes only figures and `hists2.root` under
    `outName`; input files are opened read-only. All figures of the plotting macros (also `compareSetups.cc`,
    `drawQ2result_*.cc`) are saved as PNG and EPS (`saveFigure` in `testDistmt.cc`; the EPS page has the size of the
