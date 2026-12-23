@@ -6,7 +6,7 @@
 // slice, and the ratio pi-/pi+ of the rapidity distributions. Upper panels: the productions (lines) and the data,
 // lower panels: the data divided by each production at the points of the data (lines, in the colour of the
 // production). The productions differ in colour (colour-blind safe) and, also for printing in black and white, in the
-// open markers along their lines (all but the first; the data: closed markers with error bars, not connected). The p_T
+// dash patterns of their lines (solid for the first; the data: closed markers with error bars, not connected). The p_T
 // spectra at mid-rapidity and the ratio pi-/pi+ of the rapidity distributions also without the data and the lower
 // panel (*_pt_midrap_nodata.png, *_y_nodata.png). Comparisons can label the productions with the final radius of the
 // SR model and write the Q^2 test of the m_T spectra (Q2_mt.txt next to the figures); those with a
@@ -126,8 +126,8 @@ std::vector<Comparison> comparisons()
     };
 }
 
-// Colours and markers of the productions, in the order of the comparison: curveColor and curveMarker of
-// figure_distmt2.C (none for the first production)
+// Colours and line styles of the productions, in the order of the comparison: curveColor and curveLineStyle of
+// figure_distmt2.C (solid for the first production)
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Parameter sets and their events
@@ -544,15 +544,6 @@ TGraphErrors *dataRatioGraph(const std::vector<DataPoint> &points, TH1D *h)
     return g;
 }
 
-// Solid line over the lower edge of the frame, drawn last in a pad: the PostScript of ROOT (EPS figures) keeps the dash
-// pattern of the last line drawn, also for the frames and boxes of the next pads, which then come out dashed
-void solidLine(double aXmin, double aXmax, double aY)
-{
-    TLine *line = new TLine(aXmin, aY, aXmax, aY);
-    line->SetLineStyle(1);
-    line->Draw();
-}
-
 // aWithRatio: with the lower panels (HADES / model); without them, the upper panels alone, with the x axis below them
 // and the frames, labels and texts of the same size as in the figures with the lower panels
 void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &present, const std::vector<Column> &columns,
@@ -639,16 +630,10 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         }
 
         pads[1]->cd();
-        int nMarked = 0;
-        for (int s : present) nMarked += curveMarker(s) > 0 ? 1 : 0;
-        int iMarked = 0;
         for (int s : present) {
             TH1D *h = col.curves[s];
             setCurveStyle(h, s);
             if (h != first) h->Draw("hist c same");
-            if (curveMarker(s) > 0) {
-                drawCurveMarkers(h, s, iMarked++, nMarked, style.xmin, style.xmax, 0, first->GetMaximum());
-            }
         }
         if (col.data != nullptr) {
             if (auto *hd = dynamic_cast<TH1 *>(col.data)) hd->SetMarkerStyle(8);
@@ -707,7 +692,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
             legend->SetTextFont(42);
             legend->SetTextSize(0.035 * textScale);
             for (int s : present) {
-                legend->AddEntry(col.curves[s], comparison.setups[s].label, curveMarker(s) > 0 ? "lp" : "l");
+                legend->AddEntry(col.curves[s], comparison.setups[s].label, "l");
             }
             if (col.data != nullptr) legend->AddEntry(col.data, "HADES", "p");
             legend->Draw();
@@ -726,18 +711,18 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         TLine *one = new TLine(style.xmin, 1, style.xmax, 1); // solid: not taken for a production
         one->SetLineColor(kGray + 2);
         one->Draw();
-        // Ratios as lines in the colour of the productions with their markers at the points, without the errors (a
-        // single point of the first production, without markers, as an x)
+        // Ratios as lines in the colour and dash pattern of the productions, without the errors (a single point as an x)
         for (int s : present) {
             TGraphErrors *g = ratios[ix][s];
             if (g == nullptr || g->GetN() == 0) continue;
             const Int_t color = curveColor(s);
             g->SetLineColor(color);
+            g->SetLineStyle(curveLineStyle(s));
             g->SetLineWidth(LINE_WIDTH);
-            g->SetMarkerStyle(curveMarker(s) > 0 ? curveMarker(s) : 5);
+            g->SetMarkerStyle(5);
             g->SetMarkerSize(kCurveMarkerSize);
             g->SetMarkerColor(color);
-            g->Draw(g->GetN() == 1 ? "px same" : (curveMarker(s) > 0 ? "lpx same" : "lx same"));
+            g->Draw(g->GetN() == 1 ? "px same" : "lx same");
         }
         solidLine(style.xmin, style.xmax, kRatioMin);
 

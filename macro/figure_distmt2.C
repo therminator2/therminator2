@@ -88,63 +88,35 @@ static const Double_t kRatioMin = 0, kRatioMax = 2.2;
 
 static const Int_t LINE_WIDTH = 3;
 
-// Colours and markers of the curves (components of a spectrum, productions in compareSetups.cc): the colours of Okabe
-// and Ito (told apart with the common kinds of colour blindness; without yellow, too light on white), and, to tell the
-// curves apart also in black and white, open markers along the lines, all of them solid (dash patterns are lost on the
-// smooth curves in the PNG figures, which consist of segments of 1-2 pixels): none for the first curve (the total,
-// the first production), then circle, square, triangle up, triangle down, diamond and cross. The data: closed markers
-// with error bars, not connected.
+// Colours and line styles of the curves (components of a spectrum, productions in compareSetups.cc): the colours of
+// Okabe and Ito (told apart with the common kinds of colour blindness; without yellow, too light on white), and, to tell
+// the curves apart also in black and white, dash patterns: solid for the first curve (the total, the first
+// production), then dashed, dotted, long dashes, dash-dotted, long dash-dotted and dash-dot-dot-dotted. The data:
+// closed markers with error bars, not connected.
 static const char *kCurveColorCodes[] = {"#000000", "#D55E00", "#0072B2", "#009E73", "#CC79A7", "#E69F00", "#56B4E9"};
-static const Int_t kCurveMarkers[] = {0, 24, 25, 26, 32, 27, 28};
+static const Int_t kCurveLineStyles[] = {1, 2, 3, 9, 4, 10, 6};
 static const Int_t kNCurveColors = sizeof(kCurveColorCodes) / sizeof(kCurveColorCodes[0]);
-static const Int_t kNCurveMarkers = sizeof(kCurveMarkers) / sizeof(kCurveMarkers[0]);
-static const double kCurveMarkerSize = 1.5;
-static const double kCurveMarkerSpacing = 25; // pixels between the markers along a curve (frame 255 pixels wide)
+static const Int_t kNCurveLineStyles = sizeof(kCurveLineStyles) / sizeof(kCurveLineStyles[0]);
+static const double kCurveMarkerSize = 1.5; // single points of ratios (an x)
 
 Int_t curveColor(int i) { return TColor::GetColor(kCurveColorCodes[i % kNCurveColors]); }
+Int_t curveLineStyle(int i) { return kCurveLineStyles[i % kNCurveLineStyles]; }
 
-// Open marker with lines 2 pixels wide, 0 for none: ROOT encodes the width in the style number, found here with its
-// decoding (TAttMarker::GetMarkerStyleBase, GetMarkerLineWidth)
-Int_t curveMarker(int i)
-{
-    const Int_t base = kCurveMarkers[i % kNCurveMarkers];
-    if (base == 0) return 0;
-    for (Int_t style = 50; style < 200; ++style) {
-        if (TAttMarker::GetMarkerStyleBase(style) == base && TAttMarker::GetMarkerLineWidth(style) == 2) return style;
-    }
-    return base;
-}
-
-// Line and marker attributes of curve i (the markers also for the legend, option "lp" with a marker)
+// Line attributes of curve i
 void setCurveStyle(TH1 *h, int i)
 {
     h->SetLineColor(curveColor(i));
-    h->SetLineStyle(1);
+    h->SetLineStyle(curveLineStyle(i));
     h->SetLineWidth(LINE_WIDTH);
-    h->SetMarkerStyle(curveMarker(i));
-    h->SetMarkerColor(curveColor(i));
-    h->SetMarkerSize(kCurveMarkerSize);
 }
 
-// Markers of curve i along the histogram h drawn in the current pad, at every step-th bin centre (about
-// kCurveMarkerSpacing pixels apart in a frame of 255 pixels from aXmin to aXmax), staggered between the aNMarked curves
-// with markers (aRank: the place among them) so that they do not lie on each other; only bins inside the frame (aYmin,
-// aYmax] and with a positive content
-void drawCurveMarkers(TH1 *h, int i, int aRank, int aNMarked, double aXmin, double aXmax, double aYmin, double aYmax)
+// Solid line over the lower edge of the frame, drawn last in a pad: the PostScript of ROOT (EPS figures) keeps the dash
+// pattern of the last line drawn, also for the frames and boxes of the next pads, which then come out dashed
+void solidLine(double aXmin, double aXmax, double aY)
 {
-    if (curveMarker(i) <= 0 || aNMarked <= 0) return;
-    const double pixelsPerBin = 0.68 * 375 * h->GetBinWidth(1) / (aXmax - aXmin);
-    const int step = TMath::Max(1, TMath::Nint(kCurveMarkerSpacing / pixelsPerBin));
-    const int offset = aRank * step / aNMarked;
-    TGraph *markers = new TGraph();
-    for (int b = h->FindBin(aXmin + 1e-9) + offset; b <= h->FindBin(aXmax - 1e-9); b += step) {
-        const double y = h->GetBinContent(b);
-        if (y > 0 && y > aYmin && y <= aYmax) markers->SetPoint(markers->GetN(), h->GetBinCenter(b), y);
-    }
-    markers->SetMarkerStyle(curveMarker(i));
-    markers->SetMarkerColor(curveColor(i));
-    markers->SetMarkerSize(kCurveMarkerSize);
-    if (markers->GetN() > 0) markers->Draw("p same");
+    TLine *line = new TLine(aXmin, aY, aXmax, aY);
+    line->SetLineStyle(1);
+    line->Draw();
 }
 
 // Model h at x, interpolated linearly between its bin centres (as the curve is drawn), with its error (aValue,
@@ -482,24 +454,15 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
     LegendPart->SetFillStyle(1001);
     LegendPart->SetTextSize(0.025);
     LegendPart->SetName("LegendPart");
-    // the markers smaller than on the curves: the entries of this legend are close together
     for(Int_t i=0; i<=maxHist(ids[id]); i++) {
-        TGraph *entry = new TGraph();
-        H1D[id][i][j]->TAttLine::Copy(*entry);
-        H1D[id][i][j]->TAttMarker::Copy(*entry);
-        entry->SetMarkerSize(1.0);
-        LegendPart->AddEntry(entry, H1D[id][i][j]->GetTitle(), curveMarker(i) > 0 ? "lp" : "l");
+        LegendPart->AddEntry(H1D[id][i][j], H1D[id][i][j]->GetTitle(), "l");
     }
 
-    // Histograms, the components with their markers (x range of the frame: that of the total, from decorate_twopanels;
-    // y range: from its minimum, the lower edge with the logarithmic scale, to its maximum)
+    // Histograms, the components (x range of the frame: that of the total, from decorate_twopanels)
     TAxis *xTotal = H1D[id][0][j]->GetXaxis();
     const double xFrameMin = xTotal->GetBinLowEdge(xTotal->GetFirst()), xFrameMax = xTotal->GetBinUpEdge(xTotal->GetLast());
-    const double yFrameMin = canvases[1]->GetLogy() ? H1D[id][0][j]->GetMinimum() : 0;
     for (int i = 1; i <= maxHist(ids[id]); ++i) {
         H1D[id][i][j]->Draw("c hist SAME");
-        drawCurveMarkers(H1D[id][i][j], i, i - 1, maxHist(ids[id]), xFrameMin, xFrameMax, yFrameMin,
-                         H1D[id][0][j]->GetMaximum());
     }
 
     TH1D *hExp = hExpIn;
@@ -512,6 +475,7 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
         hExp->Draw("p same");
     }
     LegendPart ->Draw();
+    solidLine(xFrameMin, xFrameMax, canvases[1]->GetLogy() ? H1D[id][0][j]->GetMinimum() : 0);
     TPaveText *partLabel = setOPT_text2(partNames[id].Data(),0.8,0.4761821,0.9,0.656007,kBlack,0.1);
     TPaveText *pt = setOPT_text2(rapName.Data(),0.25,0.85,0.45,0.95,9,0.039);
     if (isPt && hExp != nullptr) setOPT_text2(kPtNormText, 0.25, 0.73, 0.45, 0.83, kBlack, 0.035)->SetTextAlign(13);
