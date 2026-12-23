@@ -110,19 +110,19 @@ std::vector<Comparison> comparisons()
           {"Flow, rest before expansion", setupDir("B", 1000, "01", "110.9", flowRest, "useExtrapSpec", "e")}},
          1, kTempCaseB},
         // Thermodynamic cases (freeze-out temperature, chemical potentials and protons_req), with 1000 steps of
-        // 0.1 fm/c, in the order of the temperature, each with its main parameter set (submitNoNumpy.py), labelled with
-        // the temperature and the final radius; Q^2 of the m_T spectra also for case B without EM interaction. The
-        // figures are in cases/, not in a directory of a parameter set.
+        // 0.1 fm/c, in the order of the temperature, after case B without EM interaction (as in the other comparisons),
+        // each with its main parameter set (submitNoNumpy.py), labelled with the temperature and the final radius, with
+        // Q^2 of the m_T spectra. The figures are in cases/, not in a directory of a parameter set.
         {"cases",
-         {{TString::Format("#it{T} = %.1f MeV", kTempCaseA),
+         {{TString::Format("#it{T} = %.1f MeV, no EM interaction", kTempCaseB),
+           setupDir("B", 0, "01", "110.9", flowRest, "useExtrapSpec", "e"), "H225_E0_D4"},
+          {TString::Format("#it{T} = %.1f MeV", kTempCaseA),
            setupDir("A", 1000, "01", "120.8", flowRest, "useExtrapSpec", "e"), "H100_E0_D2"},
           {TString::Format("#it{T} = %.1f MeV", kTempCaseC),
            setupDir("C", 1000, "01", "67.8", flowRest, "useExtrapSpec", "e"), "H160_E0_D4"},
           {TString::Format("#it{T} = %.1f MeV", kTempCaseB),
            setupDir("B", 1000, "01", "110.9", flowRest, "useExtrapSpec", "e"), "H225_E0_D4"}},
-         2, 0, true, true,
-         {{TString::Format("#it{T} = %.1f MeV, no EM interaction", kTempCaseB),
-           setupDir("B", 0, "01", "110.9", flowRest, "useExtrapSpec", "e"), "H225_E0_D4"}}},
+         3, 0, true, true},
     };
 }
 
@@ -691,15 +691,16 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
             }
         }
         if (legendColumn) {
-            // further left with long labels (as those with the parameters), which would otherwise leave the frame;
-            // the length as printed, without the TLatex commands
-            bool longLabels = false;
+            // further left with long labels (as those with the parameters), which would otherwise leave the frame, at
+            // the left edge with the longest ones (temperature, radius and more); the length as printed, without the
+            // TLatex commands
+            int maxLength = 0;
             for (int s : present) {
                 TString printed = comparison.setups[s].label;
                 printed.ReplaceAll("#it{", "").ReplaceAll("#times", "x").ReplaceAll("{", "").ReplaceAll("}", "");
-                longLabels = longLabels || printed.Length() > 22;
+                maxLength = TMath::Max(maxLength, printed.Length());
             }
-            const double x1 = nx > 1 ? (longLabels ? 0.42 : 0.5) : 0.25;
+            const double x1 = nx > 1 ? (maxLength > 32 ? 0.25 : maxLength > 22 ? 0.42 : 0.5) : 0.25;
             TLegend *legend = new TLegend(x1, yPos(legendBottom), x1 + 0.35, yPos(legendTop), "", "brNDC");
             legend->SetBorderSize(0);
             legend->SetFillStyle(0);
