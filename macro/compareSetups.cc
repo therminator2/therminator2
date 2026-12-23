@@ -845,7 +845,7 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
             columns.push_back(col);
         }
         FigureStyle style{"#it{p}_{T} [MeV/#it{c}]", "d^{2}#it{N}/d#it{p}_{T}d#it{y} [(MeV/#it{c})^{-1}]",
-                          partNames[k], PtMin, PtMax, 1.25, false};
+                          partNames[k], PtMin, PtMaxDraw, 1.25, false};
         // only mid-rapidity (the middle slice in the order of increasing y): the only p_T spectra published by HADES
         // (more room above the curves: in a single column the legend is above the peak of the spectra, here with one
         // more entry for the data)

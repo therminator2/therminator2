@@ -81,6 +81,8 @@ static const double rapMax = 4;
 static const Int_t   PtBins  = 40;
 static const Float_t PtMin   = 0.0;
 static const Float_t PtMax   = 1000;
+// Upper limit of the p_T axis of the figures (the spectra are filled up to PtMax)
+static const Float_t PtMaxDraw = 600;
 
 // Range of the lower panels (data / model) of all figures, also of compareSetups.cc
 static const Double_t kRatioMin = 0, kRatioMax = 2.2;
@@ -408,6 +410,10 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
 
     TString txtid = idToTxt(id);
 
+    if (isPt) { // x range of both panels (decorate_twopanels transfers it to the primer, which has the same binning)
+        H1D[id][0][j]->GetXaxis()->SetRangeUser(PtMin, PtMaxDraw);
+        hRatioPrimer->GetXaxis()->SetRangeUser(PtMin, PtMaxDraw);
+    }
     vector<TVirtualPad *> canvases = decorate_twopanels(H1D[id][0][j], hRatioPrimer, "hist c", xtitle, ytitle, "Exp / Model ratio", false, 1, 0, 1001, H1D[id][0][j]->GetMaximum(), H1D[id][0][j]->GetMinimum(), 0.1);
     H1D[id][0][j]->SetTitle(titles(ids[id],0)); // has been erased in the decorate_twopanels function
     setCurveStyle(H1D[id][0][j], 0);
