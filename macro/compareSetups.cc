@@ -111,8 +111,8 @@ std::vector<Comparison> comparisons()
          1, kTempCaseB},
         // Thermodynamic cases (freeze-out temperature, chemical potentials and protons_req), with 1000 steps of
         // 0.1 fm/c, in the order of the temperature, after case B without EM interaction (as in the other comparisons),
-        // each with its main parameter set (submitNoNumpy.py), labelled with the temperature and the final radius, with
-        // Q^2 of the m_T spectra. The figures are in cases/, not in a directory of a parameter set.
+        // each with its main parameter set (submitNoNumpy.py), labelled with the temperature (the final radius only in
+        // Q2_mt.txt), with Q^2 of the m_T spectra. The figures are in cases/, not in a directory of a parameter set.
         {"cases",
          {{TString::Format("#it{T} = %.1f MeV, no EM interaction", kTempCaseB),
            setupDir("B", 0, "01", "110.9", flowRest, "useExtrapSpec", "e"), "H225_E0_D4"},
@@ -122,7 +122,7 @@ std::vector<Comparison> comparisons()
            setupDir("C", 1000, "01", "67.8", flowRest, "useExtrapSpec", "e"), "H160_E0_D4"},
           {TString::Format("#it{T} = %.1f MeV", kTempCaseB),
            setupDir("B", 1000, "01", "110.9", flowRest, "useExtrapSpec", "e"), "H225_E0_D4"}},
-         3, 0, true, true},
+         3, 0, false, true},
     };
 }
 
@@ -700,7 +700,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
                 printed.ReplaceAll("#it{", "").ReplaceAll("#times", "x").ReplaceAll("{", "").ReplaceAll("}", "");
                 maxLength = TMath::Max(maxLength, printed.Length());
             }
-            const double x1 = nx > 1 ? (maxLength > 32 ? 0.25 : maxLength > 22 ? 0.42 : 0.5) : 0.25;
+            const double x1 = nx > 1 ? (maxLength > 28 ? 0.25 : maxLength > 22 ? 0.42 : 0.5) : 0.25;
             TLegend *legend = new TLegend(x1, yPos(legendBottom), x1 + 0.35, yPos(legendTop), "", "brNDC");
             legend->SetBorderSize(0);
             legend->SetFillStyle(0);
