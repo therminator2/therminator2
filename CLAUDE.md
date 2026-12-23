@@ -84,8 +84,8 @@ updated when Coulomb defaults there change.
    readers, all but the first (the total) with open markers of their own shape along solid lines — dash patterns are
    lost on the smooth curves in PNG; HADES closed markers with error bars; lower panels: data / model as lines, leaving
    out points where the model is empty or uncertain by more than 50%, in the fixed range 0–2.2 (`kRatioMin`/
-   `kRatioMax`), points outside it marked by arrows. These helpers (`curveColor`, `curveMarker`, `drawCurveMarkers`,
-   `drawModelRatio`, `interpolateModel`, `drawRatioArrows`) are in `figure_distmt2.C`, shared by both macros. The p_T
+   `kRatioMax`; lines leaving it are cut off at the frame, without arrows). These helpers (`curveColor`, `curveMarker`,
+   `drawCurveMarkers`, `drawModelRatio`, `interpolateModel`) are in `figure_distmt2.C`, shared by both macros. The p_T
    axes of all figures end at 600 MeV/c (`PtMaxDraw`; the spectra are filled up to `PtMax` = 1000). To compare the shapes,
    the model is scaled to the data where they are compared: the ratios π⁻/π⁺ of the m_T spectra at m_T − m₀ =
    400–600 MeV/c² (`scaleToExpRatio`, `kPionRatioNorm*`; scaled also in `hists2.root`), the p_T spectra (each production;
