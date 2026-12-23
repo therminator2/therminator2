@@ -81,11 +81,11 @@ updated when Coulomb defaults there change.
    in `outName/<set>` (next to its `hists2.root`) figures of one parameter set with one panel per rapidity slice
    (`*_rapslices.png`: p_T of π⁻ and π⁺, π⁻/π⁺ of m_T) and the π⁻/π⁺ rapidity ratio. Curves (components of the
    spectra here, productions in `compareSetups.cc`) in Okabe–Ito colours and, for black and white and colour-blind
-   readers, all but the first (the total) with open markers of their own shape along solid lines — dash patterns are
-   lost on the smooth curves in PNG; HADES closed markers with error bars; lower panels: data / model as lines, leaving
+   readers, dash patterns (the first, the total, solid; in PNG the dashes are mostly lost on the smooth curves, in EPS
+   they are kept; `solidLine` drawn last in a pad keeps the frames of the next pads solid); HADES closed markers with error bars; lower panels: data / model as lines, leaving
    out points where the model is empty or uncertain by more than 50%, in the fixed range 0–2.2 (`kRatioMin`/
-   `kRatioMax`; lines leaving it are cut off at the frame, without arrows). These helpers (`curveColor`, `curveMarker`,
-   `drawCurveMarkers`, `drawModelRatio`, `interpolateModel`) are in `figure_distmt2.C`, shared by both macros. The p_T
+   `kRatioMax`; lines leaving it are cut off at the frame, without arrows). These helpers (`curveColor`, `curveLineStyle`,
+   `setCurveStyle`, `solidLine`, `drawModelRatio`, `interpolateModel`) are in `figure_distmt2.C`, shared by both macros. The p_T
    axes of all figures end at 600 MeV/c (`PtMaxDraw`; the spectra are filled up to `PtMax` = 1000). To compare the shapes,
    the model is scaled to the data where they are compared: the ratios π⁻/π⁺ of the m_T spectra at m_T − m₀ =
    400–600 MeV/c² (`scaleToExpRatio`, `kPionRatioNorm*`; scaled also in `hists2.root`), the p_T spectra (each production;
@@ -102,7 +102,7 @@ updated when Coulomb defaults there change.
    with parameter sets `"H225_E0_D4,..."`): productions with different afterburner settings in one figure per parameter
    set (the figures and styles of the per-set ones of `testDistmt.cc`, the productions as the curves, but the p_T
    spectra only at mid-rapidity, the only ones published by HADES, `*_pt_midrap.png`; π⁻/π⁺ of m_T in all rapidity
-   slices; lower panels: HADES / model for each production as a line with its markers, without errors; p_T spectra at
+   slices; lower panels: HADES / model for each production as a line with its colour and dash pattern, without errors; p_T spectra at
    mid-rapidity and π⁻/π⁺ of the rapidity distributions also without data and lower panel, `*_pt_midrap_nodata.png`,
    `*_y_nodata.png`), in
    `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons
