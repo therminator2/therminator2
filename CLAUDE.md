@@ -106,7 +106,7 @@ updated when Coulomb defaults there change.
    `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons
    (`duration`, `stepsize`, `spectators`, `extrapolation` of case B, and `cases`: A, B and C with 1000 steps, each with
    its main parameter set of `submitNoNumpy.py` (`Setup::set`; one set of figures, in `cases/`), labelled by
-   temperature and the final radius R (last "Round" line of `AdjustRadius` in a SLURM log of the production), with the
+   temperature, with the final radius R (last "Round" line of `AdjustRadius` in a SLURM log of the production) and the
    Q² test of the m_T spectra of π⁻, π⁺ and protons as in `drawQ2result_j.cc` (pions from 400 MeV and from 0) in
    `cases/Q2_mt.txt`; all with case B without EM interaction (0 steps) as the first production; all of series
    `_e`, after the `SetR` fix, with `exptrapFireballFlowRestBefore` except where the extrapolation is compared and,
