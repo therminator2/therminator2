@@ -89,9 +89,11 @@ updated when Coulomb defaults there change.
    axes of all figures end at 600 MeV/c (`PtMaxDraw`; the spectra are filled up to `PtMax` = 1000). To compare the shapes,
    the model is scaled to the data where they are compared: the ratios π⁻/π⁺ of the m_T spectra at m_T − m₀ =
    400–600 MeV/c² (`scaleToExpRatio`, `kPionRatioNorm*`; scaled also in `hists2.root`), the p_T spectra (each production;
-   in `testDistmt.cc` the total and its components by the same factor) to the integral of the data at p_T < 600 MeV/c
-   (`hists2.root` and the cache of `compareSetups.cc` unscaled, the `_nodata` figures too). Factors from
-   `expScaleFactor` (sums of the data and of the interpolated model at the data points), printed, noted in the figures.
+   in `testDistmt.cc` the total and its components by the same factor) at p_T < 600 MeV/c to the maximum of the data
+   (highest model bin to highest data point; `ptScaleFactor`, with `kPtScaleToMax = false` to the integral instead;
+   `hists2.root` and the cache of `compareSetups.cc` unscaled, the `_nodata` figures too). Integrals from
+   `expScaleFactor` (sums of the data and of the interpolated model at the data points); the factors are printed, the
+   scaling noted in the figures.
    Reads `<set>/events.root` if merged, otherwise the job directories. Writes only figures and `hists2.root` under
    `outName`; input files are opened read-only. All figures of the plotting macros (also `compareSetups.cc`,
    `drawQ2result_*.cc`) are saved as PNG and EPS (`saveFigure` in `testDistmt.cc`; the EPS page has the size of the
