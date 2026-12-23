@@ -96,14 +96,16 @@ updated when Coulomb defaults there change.
    set (the figures and styles of the per-set ones of `testDistmt.cc`, the productions as the curves, but the p_T
    spectra only at mid-rapidity, the only ones published by HADES, `*_pt_midrap.png`; π⁻/π⁺ of m_T in all rapidity
    slices; lower panels: HADES / model for each production as a line with its markers, without errors; p_T spectra at
-   mid-rapidity also without data and lower panel, `*_pt_midrap_nodata.png`), in
+   mid-rapidity and π⁻/π⁺ of the rapidity distributions also without data and lower panel, `*_pt_midrap_nodata.png`,
+   `*_y_nodata.png`), in
    `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons
    (`duration`, `stepsize`, `spectators`, `extrapolation` of case B, and `cases`: A, B and C with 1000 steps, each with
    its main parameter set of `submitNoNumpy.py` (`Setup::set`; one set of figures, in `cases/`), labelled by
    temperature and the final radius R (last "Round" line of `AdjustRadius` in a SLURM log of the production), with the
    Q² test of the m_T spectra of π⁻, π⁺ and protons as in `drawQ2result_j.cc` (pions from 400 MeV and from 0) in
    `cases/Q2_mt.txt`, also for case B with 0 steps; all of series `_e`, after the `SetR` fix, with
-   `exptrapFireballFlowRestBefore` except where the extrapolation is compared), the freeze-out temperature written in
+   `exptrapFireballFlowRestBefore` except where the extrapolation is compared and, for the time being, in the production
+   without spectators of `spectators`, `exptrapFireball_nopSpec`), the freeze-out temperature written in
    their figures and the directory names of the productions (`setupDir`, all parts explicit, including case and
    `protons_req`) are in `comparisons()`. The spectra of each production (with the proton m_T spectra) are cached in
    `<production>/hists/<set>/hists_compare.root` (refilled when `events.root` is newer or the cache lacks a spectrum); in one run (e.g. `"all"`) each production
