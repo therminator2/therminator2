@@ -3,7 +3,8 @@
 // parameter sets of the model. For each comparison and parameter set, in <kCompareOut>/<comparison>/<set>/, the
 // figures of createParamPlots in testDistmt.cc with all productions in each panel: p_T spectra of pi- and pi+ at
 // mid-rapidity (the only ones published by HADES), the ratio pi-/pi+ of the m_T spectra with one column per rapidity
-// slice (in two rows, 3 + 2), and the ratio pi-/pi+ of the rapidity distributions. Upper panels: the productions (lines) and the data,
+// slice and the ratio pi-/pi+ of the rapidity distributions as the sixth panel (in two rows of three, labelled (a) to
+// (f)), and the ratio pi-/pi+ of the rapidity distributions alone. Upper panels: the productions (lines) and the data,
 // lower panels: the data divided by each production at the points of the data (lines, in the colour of the
 // production). The productions differ in colour (colour-blind safe) and, also for printing in black and white, in the
 // dash patterns of their lines (solid for the first; the data: closed markers with error bars, not connected). The p_T
@@ -487,10 +488,12 @@ void writeQ2(const TString &aFile, const std::vector<TString> &aLabels, const st
 
 // One column of a figure: the curves of the productions (nullptr for a missing one), the data (TH1 or TGraph,
 // may be nullptr) and the label of the column (rapidity range or centrality)
+struct FigureStyle;
 struct Column {
     std::vector<TH1D *> curves;
     TObject *data;
     TString label;
+    const FigureStyle *style = nullptr; // own layout (x axis, ranges), else that of the figure
 };
 
 // Layout of a figure: axis titles and range, upper limit of the upper panels relative to the highest curve or point,
@@ -502,6 +505,7 @@ struct FigureStyle {
     bool ratioLayout; // labels as in make_ratio_figure (column label and particle on the right), else as in make_figure
     TString note = ""; // in the first column, if not empty (only with the data)
     int rows = 1; // the columns in this number of rows (drawColumn of testDistmt.cc)
+    bool panelLabels = false; // (a), (b), ... above the columns (a setting of the figure, not of a column)
 };
 
 // Points of the data (TH1 or TGraph) in [xmin, xmax] with a positive value: x, y and the error of y
@@ -551,39 +555,37 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
                           const FigureStyle &style, const TString &strParam, const TString &fileName,
                           bool aWithRatio = true)
 {
+    const FigureStyle &figureStyle = style;
     const int nx = columns.size();
     const int np = present.size();
 
-    // Common range of the upper panels of the columns, from the bins and points with statistical errors below 25%:
-    // from 0 to above the highest curve or data point. The lower panels have the same range in all figures, that of
-    // figure_distmt2.C (kRatioMin, kRatioMax).
+    // Common range of the upper panels of the columns of the same layout, from the bins and points with statistical
+    // errors below 25%: from 0 to above the highest curve or data point. The lower panels have the same range in all
+    // figures, that of figure_distmt2.C (kRatioMin, kRatioMax).
+    auto styleOf = [&](const Column &col) -> const FigureStyle & { return col.style ? *col.style : style; };
     const double maxError = 0.25;
-    double ymax = 0;
+    std::map<const FigureStyle *, double> ymaxOf, ymaxAnyOf; // ymaxAnyOf: of all bins, if none is precise enough
     std::vector<std::vector<TGraphErrors *>> ratios(nx);
     for (int ix = 0; ix < nx; ++ix) {
         const Column &col = columns[ix];
+        const FigureStyle &cs = styleOf(col);
+        double &ymax = ymaxOf[&cs], &ymaxAny = ymaxAnyOf[&cs];
         for (int s : present) {
             TH1D *h = col.curves[s];
-            for (int i = h->FindBin(style.xmin + 1e-9); i <= h->FindBin(style.xmax - 1e-9); ++i) {
+            for (int i = h->FindBin(cs.xmin + 1e-9); i <= h->FindBin(cs.xmax - 1e-9); ++i) {
                 if (h->GetBinError(i) <= maxError * h->GetBinContent(i)) ymax = TMath::Max(ymax, h->GetBinContent(i));
+                ymaxAny = TMath::Max(ymaxAny, h->GetBinContent(i));
             }
         }
         if (auto *hd = dynamic_cast<TH1 *>(col.data)) ymax = TMath::Max(ymax, maxWithError(hd));
         if (auto *gd = dynamic_cast<TGraph *>(col.data)) ymax = TMath::Max(ymax, maxWithError(gd));
         ratios[ix].assign(comparison.setups.size(), nullptr);
         if (col.data == nullptr) continue;
-        const std::vector<DataPoint> points = dataPoints(col.data, style.xmin, style.xmax);
+        const std::vector<DataPoint> points = dataPoints(col.data, cs.xmin, cs.xmax);
         for (int s : present) ratios[ix][s] = dataRatioGraph(points, col.curves[s]);
     }
-    if (ymax <= 0) { // no bin precise enough: the highest bin of the curves
-        for (const Column &col : columns) {
-            for (int s : present) {
-                TH1D *h = col.curves[s];
-                for (int i = h->FindBin(style.xmin + 1e-9); i <= h->FindBin(style.xmax - 1e-9); ++i) {
-                    ymax = TMath::Max(ymax, h->GetBinContent(i));
-                }
-            }
-        }
+    for (auto &[cs, ymax] : ymaxOf) {
+        if (ymax <= 0) ymax = ymaxAnyOf[cs];
     }
 
     // Without the lower panels the upper pad fills a lower canvas: kUpHeight is the height of the upper pad of
@@ -603,6 +605,8 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
                              375 * perRow, aWithRatio ? 500 * ny : kHeightAlone);
     for (int ix = 0; ix < nx; ++ix) {
         const Column &col = columns[ix];
+        const FigureStyle &style = styleOf(col); // (hides the style of the figure)
+        const double ymax = ymaxOf[&style];
         TH1D *first = col.curves[present[0]];
         // Primer of the lower panel with the binning of the curves (decorate_twopanels transfers the x range in bins)
         TH2F *primer = new TH2F(Form("%s_primer_%s", first->GetName(), comparison.name.Data()), "", first->GetNbinsX(),
@@ -613,7 +617,8 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
                                                         "HADES / model", false, 1, 0, 1001,
                                                         -1e8, -1e8, 0.1); // margins as in figure_distmt2
         primer->GetYaxis()->SetNdivisions(505);
-        if (nx == 1) { // fewer labels on the x axis, which is as narrow as a column of several
+        if (nx == 1 || &style != &figureStyle) { // fewer labels on the x axis, which is as narrow as a column of
+                                                  // several (also in a column with its own axis: the rapidity)
             first->GetXaxis()->SetNdivisions(505);
             primer->GetXaxis()->SetNdivisions(505);
         }
@@ -730,6 +735,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
 
         c->cd(); // drawColumn draws the pads into the current pad
         drawColumn(pads[1], pads[2], ix, nx, ny);
+        if (figureStyle.panelLabels) drawPanelLabel(c, pads[1], ix);
     }
     saveFigure(c, fileName);
 }
@@ -875,7 +881,18 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
                              outDir + "/pid" + kPionTxt[k] + "_pt_midrap_nodata.png", false);
     }
 
-    // Ratio pi-/pi+ of the m_T spectra
+    // Ratio pi-/pi+ of the rapidity distributions, alone and as the last panel of the figure of the m_T spectra
+    Column colRap{std::vector<TH1D *>(nSetups, nullptr),
+                  expPionRatioRap(expFileRap, Form("exp_rap_ratio_%s_%s", comparison.name.Data(), set.Data())), expCentralityRap};
+    for (int s : present) {
+        TH1D *h = (TH1D *) hists[s].rap[0]->Clone(TString(hists[s].rap[0]->GetName()) + "_ratio");
+        h->Divide(hists[s].rap[1]);
+        colRap.curves[s] = h;
+    }
+    const FigureStyle styleRap{"#it{y}_{cm}", pionRatioName, pionRatioName, YMinRatio, YMaxRatio, 2.4, true};
+
+    // Ratio pi-/pi+ of the m_T spectra, one column per rapidity slice, and that of the rapidity distributions; with
+    // the labels (a), (b), ...
     {
         std::vector<Column> columns;
         for (int j : rapOrder) {
@@ -895,28 +912,20 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
             }
             columns.push_back(col);
         }
+        Column rap = colRap;
+        rap.style = &styleRap;
+        columns.push_back(rap);
         FigureStyle style{"#it{m}_{T}#minus#it{m}_{0} [MeV/#it{c^{2}}]", pionRatioName, pionRatioName, XMin, XMaxRatio, 1.3, true,
-                          kPionRatioNormText, figureRows(columns.size())};
+                          kPionRatioNormText, figureRows(columns.size()), true};
         drawComparisonFigure(shown, present, columns, style, strParam,
                              outDir + "/pid" + subfigureTxt(kPionRatio) + "_mt_rapslices.png");
     }
 
-    // Ratio pi-/pi+ of the rapidity distributions
-    {
-        Column col{std::vector<TH1D *>(nSetups, nullptr),
-                   expPionRatioRap(expFileRap, Form("exp_rap_ratio_%s_%s", comparison.name.Data(), set.Data())), expCentralityRap};
-        for (int s : present) {
-            TH1D *h = (TH1D *) hists[s].rap[0]->Clone(TString(hists[s].rap[0]->GetName()) + "_ratio");
-            h->Divide(hists[s].rap[1]);
-            col.curves[s] = h;
-        }
-        FigureStyle style{"#it{y}_{cm}", pionRatioName, pionRatioName, YMinRatio, YMaxRatio, 2.4, true};
-        drawComparisonFigure(shown, present, {col}, style, strParam, outDir + "/pid" + subfigureTxt(kPionRatio) + "_y.png");
-        // and without the data and the lower panel
-        col.data = nullptr;
-        drawComparisonFigure(shown, present, {col}, style, strParam,
-                             outDir + "/pid" + subfigureTxt(kPionRatio) + "_y_nodata.png", false);
-    }
+    // The ratio of the rapidity distributions alone, with the data and the lower panel and without them
+    drawComparisonFigure(shown, present, {colRap}, styleRap, strParam, outDir + "/pid" + subfigureTxt(kPionRatio) + "_y.png");
+    colRap.data = nullptr;
+    drawComparisonFigure(shown, present, {colRap}, styleRap, strParam,
+                         outDir + "/pid" + subfigureTxt(kPionRatio) + "_y_nodata.png", false);
 }
 
 // aComparison: name of a comparison in comparisons(), or "all"; aSets: parameter sets separated by commas, or empty for

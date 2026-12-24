@@ -2,6 +2,7 @@
 #include "TString.h"
 #include "TSystem.h"
 #include "TStyle.h"
+#include "TLatex.h"
 #include "/u/harabasz/HistogramTemplate/decorate_twopanels.C"
 
 #include <vector>
@@ -46,9 +47,25 @@ void drawColumn(TVirtualPad *pad_up, TVirtualPad *pad_down, int ix, int n, int n
     pad_down->Draw();
 }
 
-// Rows of a figure of n subfigures in columns: the five rapidity slices of the pi-/pi+ ratio of the m_T spectra in two
-// (3 + 2), so that the panels can be larger in a paper
-int figureRows(int n) { return n == 5 ? 2 : 1; }
+// Rows of a figure of n subfigures in columns: the five rapidity slices of the pi-/pi+ ratio of the m_T spectra with
+// the ratio of the rapidity distributions in two (3 + 3), so that the panels can be larger in a paper
+int figureRows(int n) { return n >= 5 ? 2 : 1; }
+
+// Label (a), (b), ... of subfigure ix, in the top margin of its upper pad above the left edge of the frame, drawn in the
+// canvas c (font precision 2: the size relative to the smaller of width and height, here of the pad)
+void drawPanelLabel(TCanvas *c, TVirtualPad *pad_up, int ix) {
+    const double padSize = TMath::Min(pad_up->GetWNDC() * c->GetWw(), pad_up->GetHNDC() * c->GetWh());
+    const double canvasSize = TMath::Min(c->GetWw(), c->GetWh());
+    const double x0 = pad_up->GetXlowNDC(), y0 = pad_up->GetYlowNDC(), w = pad_up->GetWNDC(), h = pad_up->GetHNDC();
+    c->cd();
+    TLatex *label = new TLatex(x0 + pad_up->GetLeftMargin() * w, y0 + (1 - 0.8 * pad_up->GetTopMargin()) * h,
+                               Form("(%c)", 'a' + ix));
+    label->SetNDC();
+    label->SetTextFont(42);
+    label->SetTextAlign(11);
+    label->SetTextSize(0.05 * padSize / canvasSize);
+    label->Draw();
+}
 
 template<std::size_t Index>
 void createPlots(AllSubfigures allSubfigures, TString outName) {
@@ -78,8 +95,9 @@ void createPlots(AllSubfigures allSubfigures, TString outName) {
 static const int rapOrder[_N_RAP_] = {4, 3, 0, 1, 2};
 
 // Figures of one parameter set, in its directory aOutDir (with hists2.root): p_T spectra of pi- and pi+ and the
-// ratio pi-/pi+ of the m_T spectra with one column (upper and lower panel) per rapidity slice (those of the ratio in
-// two rows, 3 + 2, figureRows), and the ratio pi-/pi+ of the rapidity distributions. The panels are the pads of figure_distmt2, also used in the figures of createPlots:
+// ratio pi-/pi+ of the m_T spectra with one column (upper and lower panel) per rapidity slice (those of the ratio with
+// the ratio of the rapidity distributions as the sixth panel, in two rows, figureRows, labelled (a) to (f)), and the
+// ratio pi-/pi+ of the rapidity distributions. The panels are the pads of figure_distmt2, also used in the figures of createPlots:
 // their own parameter text (strParam) is taken out while these figures are saved and put back afterwards, and the
 // parameters are written once, in the first column (the note on the scaling of the model to the data stays only there).
 void createParamPlots(const std::pair<Subfigures, Subfigures> &subfigures, TString aOutDir, TString strParam,
@@ -99,6 +117,9 @@ void createParamPlots(const std::pair<Subfigures, Subfigures> &subfigures, TStri
     if (subfigures.first.count(kPionRatio)) {
         figures.push_back({&subfigures.first.at(kPionRatio), "pid" + subfigureTxt(kPionRatio) + "_mt_rapslices"});
     }
+    // the ratio of the rapidity distributions: alone and as the last panel of the figure of the m_T spectra
+    const vector<TVirtualPad *> *ratioRap =
+        subfigures.first.count(kPionRatioRap) ? &subfigures.first.at(kPionRatioRap).begin()->second : nullptr;
     if (subfigures.first.count(kPionRatioRap)) {
         figures.push_back({&subfigures.first.at(kPionRatioRap), "pid" + subfigureTxt(kPionRatioRap) + "_y"});
     }
@@ -110,9 +131,11 @@ void createParamPlots(const std::pair<Subfigures, Subfigures> &subfigures, TStri
             if (figure.slices->count(irap)) columns.push_back(&figure.slices->at(irap));
         }
         if (columns.empty() && figure.slices->size() == 1) columns.push_back(&figure.slices->begin()->second);
+        const bool withRap = figure.name.EndsWith("_mt_rapslices"); // with the rapidity ratio and the labels (a), ...
+        if (withRap && !columns.empty() && ratioRap != nullptr) columns.push_back(ratioRap);
         const int nx = columns.size();
         if (nx == 0) continue;
-        const int ny = figure.name.EndsWith("_mt_rapslices") ? figureRows(nx) : 1;
+        const int ny = withRap ? figureRows(nx) : 1;
         const int perRow = (nx + ny - 1) / ny;
 
         TCanvas *c = new TCanvas(Form("param_%s_%s", figure.name.Data(), set.Data()), "", 0, 0, 375*perRow, 500*ny);
@@ -130,6 +153,7 @@ void createParamPlots(const std::pair<Subfigures, Subfigures> &subfigures, TStri
                 }
             }
             drawColumn(pad_up, columns[ix]->at(2), ix, nx, ny);
+            if (withRap) drawPanelLabel(c, pad_up, ix);
         }
         for (auto &[pad, obj] : hidden) pad->GetListOfPrimitives()->Remove(obj);
 

@@ -775,6 +775,9 @@ vector<TVirtualPad *> make_ratio_rap_figure(TH1D *H1D_rap[_N_IDS_][_N_HISTOGRAMS
     canvases[1]->SetName(Form("canvas_%s_rap_%s_pad_up",txtid.Data(),subdir.Data()));
     canvases[2]->SetName(Form("canvas_%s_rap_%s_pad_down",txtid.Data(),subdir.Data()));
     hPrimer->GetYaxis()->SetNdivisions(505);
+    // fewer labels on the x axis (-0.8 to 0.8 in steps of 0.2 would run into each other)
+    hModel->GetXaxis()->SetNdivisions(505);
+    hPrimer->GetXaxis()->SetNdivisions(505);
     canvases[1]->cd();
     // Histogram legend: one line, below the centrality class, as in make_ratio_figure
     TLegend* LegendPart    = new TLegend(0.65,0.76,0.9,0.84, "",    "brNDC");
