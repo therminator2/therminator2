@@ -86,7 +86,9 @@ updated when Coulomb defaults there change.
    readers, dash patterns (the first, the total, solid; in PNG the dashes are mostly lost on the smooth curves, in EPS
    they are kept; `solidLine` drawn last in a pad keeps the frames of the next pads solid); HADES closed markers with error bars; lower panels: data / model as lines, leaving
    out points where the model is empty or uncertain by more than 50%, in the fixed range 0–2.2 (`kRatioMin`/
-   `kRatioMax`; lines leaving it are cut off at the frame, without arrows). These helpers (`curveColor`, `curveLineStyle`,
+   `kRatioMax`; lines leaving it are cut off at the frame, without arrows). The upper pad reaches slightly into the transparent
+   lower one (`overlapPads`, `kPadOverlap`; its x axis without labels), so that the label 0 of its y axis, also
+   aligned above the edge with `ChangeLabelByValue`, is not clipped at the pad edge. These helpers (`curveColor`, `curveLineStyle`,
    `setCurveStyle`, `solidLine`, `drawModelRatio`, `interpolateModel`) are in `figure_distmt2.C`, shared by both macros. The p_T
    axes of all figures end at 600 MeV/c (`PtMaxDraw`; the spectra are filled up to `PtMax` = 1000). To compare the shapes,
    the model is scaled to the data where they are compared: the ratios π⁻/π⁺ of the m_T spectra at m_T − m₀ =
