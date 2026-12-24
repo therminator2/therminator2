@@ -3,7 +3,7 @@
 // parameter sets of the model. For each comparison and parameter set, in <kCompareOut>/<comparison>/<set>/, the
 // figures of createParamPlots in testDistmt.cc with all productions in each panel: p_T spectra of pi- and pi+ at
 // mid-rapidity (the only ones published by HADES), the ratio pi-/pi+ of the m_T spectra with one column per rapidity
-// slice, and the ratio pi-/pi+ of the rapidity distributions. Upper panels: the productions (lines) and the data,
+// slice (in two rows, 3 + 2), and the ratio pi-/pi+ of the rapidity distributions. Upper panels: the productions (lines) and the data,
 // lower panels: the data divided by each production at the points of the data (lines, in the colour of the
 // production). The productions differ in colour (colour-blind safe) and, also for printing in black and white, in the
 // dash patterns of their lines (solid for the first; the data: closed markers with error bars, not connected). The p_T
@@ -501,6 +501,7 @@ struct FigureStyle {
     double headroom;
     bool ratioLayout; // labels as in make_ratio_figure (column label and particle on the right), else as in make_figure
     TString note = ""; // in the first column, if not empty (only with the data)
+    int rows = 1; // the columns in this number of rows (drawColumn of testDistmt.cc)
 };
 
 // Points of the data (TH1 or TGraph) in [xmin, xmax] with a positive value: x, y and the error of y
@@ -597,8 +598,9 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
 
     // Each column 375 pixels wide: the frame of the upper panel has the same aspect ratio in all figures (with the
     // lower panels and without, where the frame keeps its height in pixels)
+    const int ny = aWithRatio ? style.rows : 1, perRow = (nx + ny - 1) / ny;
     TCanvas *c = new TCanvas(Form("compare_%s_%s", comparison.name.Data(), gSystem->BaseName(fileName)), "", 0, 0,
-                             375 * nx, aWithRatio ? 500 : kHeightAlone);
+                             375 * perRow, aWithRatio ? 500 * ny : kHeightAlone);
     for (int ix = 0; ix < nx; ++ix) {
         const Column &col = columns[ix];
         TH1D *first = col.curves[present[0]];
@@ -727,7 +729,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         solidLine(style.xmin, style.xmax, kRatioMin);
 
         c->cd(); // drawColumn draws the pads into the current pad
-        drawColumn(pads[1], pads[2], ix, nx);
+        drawColumn(pads[1], pads[2], ix, nx, ny);
     }
     saveFigure(c, fileName);
 }
@@ -894,7 +896,7 @@ void compareSet(const Comparison &comparison, const TString &set, const std::vec
             columns.push_back(col);
         }
         FigureStyle style{"#it{m}_{T}#minus#it{m}_{0} [MeV/#it{c^{2}}]", pionRatioName, pionRatioName, XMin, XMaxRatio, 1.3, true,
-                          kPionRatioNormText};
+                          kPionRatioNormText, figureRows(columns.size())};
         drawComparisonFigure(shown, present, columns, style, strParam,
                              outDir + "/pid" + subfigureTxt(kPionRatio) + "_mt_rapslices.png");
     }

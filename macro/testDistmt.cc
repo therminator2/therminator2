@@ -30,15 +30,25 @@ void saveFigure(TCanvas *aCanvas, const TString &aFileName) {
 
 using AllSubfigures = std::map<TString, std::pair<Subfigures, Subfigures>>; // H_E (e.g. H225_E4) -> pairof(Subfigures)
 
-// Draws the upper and lower pad of a subfigure as column ix of nx in the current canvas, at their heights
-void drawColumn(TVirtualPad *pad_up, TVirtualPad *pad_down, int ix, int nx) {
-    for (TVirtualPad *pad : {pad_up, pad_down}) {
-        double ylow = pad->GetYlowNDC();
-        double yup  = ylow + pad->GetHNDC();
-        pad->SetPad(1.0 * ix / nx, ylow, 1.0 * (ix+1) / nx, yup);
-        pad->Draw();
-    }
+// Draws the upper and lower pad of a subfigure (from decorate_twopanels, divided at kPadSplit of the height) as
+// subfigure ix of n in the current canvas, in ny rows of the same number of columns (the last row, if shorter,
+// centred); each subfigure keeps its size in pixels (375 x 500 per column and row of the canvas)
+static const double kPadSplit = 0.37375;
+void drawColumn(TVirtualPad *pad_up, TVirtualPad *pad_down, int ix, int n, int ny = 1) {
+    const int perRow = (n + ny - 1) / ny;
+    const int iy = ix / perRow;
+    const int inRow = TMath::Min(perRow, n - iy * perRow);
+    const double x0 = (ix % perRow + 0.5 * (perRow - inRow)) / perRow;
+    const double y0 = 1.0 * (ny - 1 - iy) / ny;
+    pad_up->SetPad(x0, y0 + kPadSplit / ny, x0 + 1.0 / perRow, y0 + 1.0 / ny);
+    pad_down->SetPad(x0, y0, x0 + 1.0 / perRow, y0 + kPadSplit / ny);
+    pad_up->Draw();
+    pad_down->Draw();
 }
+
+// Rows of a figure of n subfigures in columns: the five rapidity slices of the pi-/pi+ ratio of the m_T spectra in two
+// (3 + 2), so that the panels can be larger in a paper
+int figureRows(int n) { return n == 5 ? 2 : 1; }
 
 template<std::size_t Index>
 void createPlots(AllSubfigures allSubfigures, TString outName) {
@@ -68,8 +78,8 @@ void createPlots(AllSubfigures allSubfigures, TString outName) {
 static const int rapOrder[_N_RAP_] = {4, 3, 0, 1, 2};
 
 // Figures of one parameter set, in its directory aOutDir (with hists2.root): p_T spectra of pi- and pi+ and the
-// ratio pi-/pi+ of the m_T spectra with one column (upper and lower panel) per rapidity slice, and the ratio pi-/pi+
-// of the rapidity distributions. The panels are the pads of figure_distmt2, also used in the figures of createPlots:
+// ratio pi-/pi+ of the m_T spectra with one column (upper and lower panel) per rapidity slice (those of the ratio in
+// two rows, 3 + 2, figureRows), and the ratio pi-/pi+ of the rapidity distributions. The panels are the pads of figure_distmt2, also used in the figures of createPlots:
 // their own parameter text (strParam) is taken out while these figures are saved and put back afterwards, and the
 // parameters are written once, in the first column (the note on the scaling of the model to the data stays only there).
 void createParamPlots(const std::pair<Subfigures, Subfigures> &subfigures, TString aOutDir, TString strParam,
@@ -102,8 +112,10 @@ void createParamPlots(const std::pair<Subfigures, Subfigures> &subfigures, TStri
         if (columns.empty() && figure.slices->size() == 1) columns.push_back(&figure.slices->begin()->second);
         const int nx = columns.size();
         if (nx == 0) continue;
+        const int ny = figure.name.EndsWith("_mt_rapslices") ? figureRows(nx) : 1;
+        const int perRow = (nx + ny - 1) / ny;
 
-        TCanvas *c = new TCanvas(Form("param_%s_%s", figure.name.Data(), set.Data()), "", 0, 0, 375*nx, 500);
+        TCanvas *c = new TCanvas(Form("param_%s_%s", figure.name.Data(), set.Data()), "", 0, 0, 375*perRow, 500*ny);
         vector<std::pair<TVirtualPad *, TObject *>> hidden;
         for (int ix = 0; ix < nx; ++ix) {
             TVirtualPad *pad_up = columns[ix]->at(1);
@@ -117,7 +129,7 @@ void createParamPlots(const std::pair<Subfigures, Subfigures> &subfigures, TStri
                     hidden.push_back(std::make_pair(pad_up, obj));
                 }
             }
-            drawColumn(pad_up, columns[ix]->at(2), ix, nx);
+            drawColumn(pad_up, columns[ix]->at(2), ix, nx, ny);
         }
         for (auto &[pad, obj] : hidden) pad->GetListOfPrimitives()->Remove(obj);
 
