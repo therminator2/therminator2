@@ -79,7 +79,8 @@ updated when Coulomb defaults there change.
 3. `macro/testDistmt.cc` (run from `macro/`: `root -l -b -q testDistmt.cc`, the experimental data files are read from
    the current directory): m_T / p_T spectra figures and π⁻/π⁺ ratios, one figure per H, ε and rapidity, one panel per δ;
    in `outName/<set>` (next to its `hists2.root`) figures of one parameter set with one panel per rapidity slice
-   (`*_rapslices.png`: p_T of π⁻ and π⁺, π⁻/π⁺ of m_T) and the π⁻/π⁺ rapidity ratio. Curves (components of the
+   (`*_rapslices.png`: p_T of π⁻ and π⁺ in one row, π⁻/π⁺ of m_T in two rows, 3 + 2, to be larger in a paper;
+   `drawColumn` and `figureRows` in `testDistmt.cc`) and the π⁻/π⁺ rapidity ratio. Curves (components of the
    spectra here, productions in `compareSetups.cc`) in Okabe–Ito colours and, for black and white and colour-blind
    readers, dash patterns (the first, the total, solid; in PNG the dashes are mostly lost on the smooth curves, in EPS
    they are kept; `solidLine` drawn last in a pad keeps the frames of the next pads solid); HADES closed markers with error bars; lower panels: data / model as lines, leaving
@@ -102,7 +103,7 @@ updated when Coulomb defaults there change.
    with parameter sets `"H225_E0_D4,..."`): productions with different afterburner settings in one figure per parameter
    set (the figures and styles of the per-set ones of `testDistmt.cc`, the productions as the curves, but the p_T
    spectra only at mid-rapidity, the only ones published by HADES, `*_pt_midrap.png`; π⁻/π⁺ of m_T in all rapidity
-   slices; lower panels: HADES / model for each production as a line with its colour and dash pattern, without errors; p_T spectra at
+   slices, in two rows; lower panels: HADES / model for each production as a line with its colour and dash pattern, without errors; p_T spectra at
    mid-rapidity and π⁻/π⁺ of the rapidity distributions also without data and lower panel, `*_pt_midrap_nodata.png`,
    `*_y_nodata.png`), in
    `/lustre/hades/user/harabasz/compare_b/<comparison>/<set>/`. The comparisons
