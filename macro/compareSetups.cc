@@ -616,6 +616,7 @@ void drawComparisonFigure(const Comparison &comparison, const std::vector<int> &
         vector<TVirtualPad *> pads = decorate_twopanels(first, primer, "hist c", style.xtitle, style.ytitle,
                                                         "HADES / model", false, 1, 0, 1001,
                                                         -1e8, -1e8, 0.1); // margins as in figure_distmt2
+        overlapPads(pads, first);
         primer->GetYaxis()->SetNdivisions(505);
         if (nx == 1 || &style != &figureStyle) { // fewer labels on the x axis, which is as narrow as a column of
                                                   // several (also in a column with its own axis: the rapidity)

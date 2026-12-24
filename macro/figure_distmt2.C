@@ -119,6 +119,25 @@ void solidLine(double aXmin, double aXmax, double aY)
     line->Draw();
 }
 
+// Pads of decorate_twopanels, divided at kPadSplit of the height (NDC of the subfigure), made to overlap: the upper
+// pad reaches kPadOverlap below the lower edge of its frame, into the lower pad, which is made transparent, so that
+// what is drawn at the lower edge of the upper frame, like the label 0 of the y axis, is not cut off at the edge of the
+// upper pad (ROOT clips at the edges of a pad); the frame keeps its place. The x axis of the upper panel aUpper gets no
+// labels and no title (those of the lower panel stand for both), which would now be drawn in the overlap.
+static const double kPadSplit = 0.37375, kPadOverlap = 0.022;
+void overlapPads(const vector<TVirtualPad *> &aPads, TH1 *aUpper)
+{
+    TVirtualPad *up = aPads[1], *down = aPads[2];
+    const double height = 1 - kPadSplit + kPadOverlap;
+    const double topMargin = up->GetTopMargin() * (1 - kPadSplit) / height;
+    up->SetPad(0, kPadSplit - kPadOverlap, 1, 1);
+    up->SetBottomMargin(kPadOverlap / height);
+    up->SetTopMargin(topMargin);
+    down->SetFillStyle(4000);
+    aUpper->GetXaxis()->SetLabelSize(0);
+    aUpper->GetXaxis()->SetTitleSize(0);
+}
+
 // Model h at x, interpolated linearly between its bin centres (as the curve is drawn), with its error (aValue,
 // aError); false where x is outside the bin centres, one of the two bins is empty or the error exceeds 50%: a ratio to
 // the model is then left out (with the statistics of the model, the ratio would only show its fluctuations)
@@ -412,6 +431,7 @@ ToReturn make_figure(Int_t id, Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RA
         hRatioPrimer->GetXaxis()->SetRangeUser(PtMin, PtMaxDraw);
     }
     vector<TVirtualPad *> canvases = decorate_twopanels(H1D[id][0][j], hRatioPrimer, "hist c", xtitle, ytitle, "Exp / Model ratio", false, 1, 0, 1001, H1D[id][0][j]->GetMaximum(), H1D[id][0][j]->GetMinimum(), 0.1);
+    overlapPads(canvases, H1D[id][0][j]);
     H1D[id][0][j]->SetTitle(titles(ids[id],0)); // has been erased in the decorate_twopanels function
     setCurveStyle(H1D[id][0][j], 0);
     if (isPt) {
@@ -615,6 +635,7 @@ ToReturn make_ratio_figure(Int_t j, TH1D *H1D[_N_IDS_][_N_HISTOGRAMS_][_N_RAP_],
     hModel->GetXaxis()->SetRangeUser(XMin, XMaxRatio);
 
     vector<TVirtualPad *> canvases = decorate_twopanels(hModel, hPrimer, "hist c", xtitle, pionRatioName, "Exp / Model ratio", false, 1, 0, 1001, hModel->GetMaximum(), hModel->GetMinimum(), 0.1);
+    overlapPads(canvases, hModel);
     hModel->SetTitle(pionRatioName + " (total)"); // has been erased in the decorate_twopanels function
     setCurveStyle(hModel, 0);
     hModel->SetMaximum(1.3 * maxRatio);
@@ -766,6 +787,7 @@ vector<TVirtualPad *> make_ratio_rap_figure(TH1D *H1D_rap[_N_IDS_][_N_HISTOGRAMS
             hRatioPrimer->GetNbinsY(), hRatioPrimer->GetYaxis()->GetXmin(), hRatioPrimer->GetYaxis()->GetXmax());
     hPrimer->GetXaxis()->SetRangeUser(YMinRatio, YMaxRatio);
     vector<TVirtualPad *> canvases = decorate_twopanels(hModel, hPrimer, "hist c", xtitle, pionRatioName, "Exp / Model ratio", false, 1, 0, 1001, hModel->GetMaximum(), hModel->GetMinimum(), 0.1);
+    overlapPads(canvases, hModel);
     hModel->SetTitle(pionRatioName + " (total)"); // has been erased in the decorate_twopanels function
     setCurveStyle(hModel, 0);
     hModel->SetMaximum(2.0 * maxRatio); // the ratio is flat in y: room above it for the labels

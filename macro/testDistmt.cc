@@ -31,17 +31,16 @@ void saveFigure(TCanvas *aCanvas, const TString &aFileName) {
 
 using AllSubfigures = std::map<TString, std::pair<Subfigures, Subfigures>>; // H_E (e.g. H225_E4) -> pairof(Subfigures)
 
-// Draws the upper and lower pad of a subfigure (from decorate_twopanels, divided at kPadSplit of the height) as
-// subfigure ix of n in the current canvas, in ny rows of the same number of columns (the last row, if shorter,
-// centred); each subfigure keeps its size in pixels (375 x 500 per column and row of the canvas)
-static const double kPadSplit = 0.37375;
+// Draws the upper and lower pad of a subfigure (from decorate_twopanels, overlapping as set by overlapPads of
+// figure_distmt2.C) as subfigure ix of n in the current canvas, in ny rows of the same number of columns (the last
+// row, if shorter, centred); each subfigure keeps its size in pixels (375 x 500 per column and row of the canvas)
 void drawColumn(TVirtualPad *pad_up, TVirtualPad *pad_down, int ix, int n, int ny = 1) {
     const int perRow = (n + ny - 1) / ny;
     const int iy = ix / perRow;
     const int inRow = TMath::Min(perRow, n - iy * perRow);
     const double x0 = (ix % perRow + 0.5 * (perRow - inRow)) / perRow;
     const double y0 = 1.0 * (ny - 1 - iy) / ny;
-    pad_up->SetPad(x0, y0 + kPadSplit / ny, x0 + 1.0 / perRow, y0 + 1.0 / ny);
+    pad_up->SetPad(x0, y0 + (kPadSplit - kPadOverlap) / ny, x0 + 1.0 / perRow, y0 + 1.0 / ny);
     pad_down->SetPad(x0, y0, x0 + 1.0 / perRow, y0 + kPadSplit / ny);
     pad_up->Draw();
     pad_down->Draw();
