@@ -179,7 +179,7 @@ static const TString kPionRatioNormText = "#splitline{model scaled to HADES}{at 
 // integral
 static const bool kPtScaleToMax = true;
 static const TString kPtNormText = kPtScaleToMax
-    ? "#splitline{model scaled to the maximum}{of HADES}"
+    ? "#splitline{model scaled to the}{maximum of HADES}"
     : "#splitline{model scaled to the integral}{of HADES at #it{p}_{T} < 600 MeV/#it{c}}";
 
 // Factor that scales the model p_T spectrum aModel to the data aExp (kPtScaleToMax); 1 without data
